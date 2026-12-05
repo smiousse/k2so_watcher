@@ -2,7 +2,6 @@ package com.k2so.watcher.service;
 
 import com.k2so.watcher.dto.DiscoveredHost;
 import com.k2so.watcher.model.Device;
-import com.k2so.watcher.model.DeviceServiceUrl;
 import com.k2so.watcher.model.DeviceType;
 import com.k2so.watcher.repository.DeviceRepository;
 import com.k2so.watcher.repository.ScanResultRepository;
@@ -22,8 +21,7 @@ import java.util.*;
  *   <li>Hosts seen without a MAC (routed VLAN) take it from the router's ARP table;
  *       if there is none, they are skipped: a MAC is never invented.</li>
  *   <li>When a device takes an IP, any other device still holding that IP loses it, so
- *       stale duplicates can no longer break a scan. A legacy placeholder device at
- *       that IP is merged into the real one, keeping what the user entered.</li>
+ *       stale duplicates can no longer break a scan. Nothing is merged by IP.</li>
  *   <li>Devices not seen in this scan are marked offline.</li>
  * </ul>
  */
@@ -67,7 +65,10 @@ public class DiscoveredHostReconciler {
             }
             String mac = resolveMac(host, arpTable);
             if (mac == null) {
+                // Answered, but no MAC to identify it (e.g. SNMP unavailable): create nothing,
+                // and do not mark whatever device holds this IP offline either.
                 skipped.add(ip);
+                deviceRepository.findAllByIpAddress(ip).forEach(d -> seenDeviceIds.add(d.getId()));
                 continue;
             }
             if (!seenMacs.add(mac)) {
@@ -122,48 +123,19 @@ public class DiscoveredHostReconciler {
         return new Entry(device, isNew, ip, host.hostname(), vendor);
     }
 
-    /** Takes {@code ip} away from every other device; merges legacy placeholders into {@code owner}. */
+    /**
+     * Takes {@code ip} away from every other device. Nothing is merged: an IP only says
+     * where a device is now, so copying a name or a known/trusted flag from whoever had the
+     * address before could hide a newcomer from the unknown-devices view.
+     */
     private void claimIp(Device owner, String ip) {
         for (Device other : deviceRepository.findAllByIpAddress(ip)) {
-            if (Objects.equals(other.getId(), owner.getId()) && owner.getId() != null) {
+            if (owner.getId() != null && Objects.equals(other.getId(), owner.getId())) {
                 continue;
             }
-            if (PlaceholderDeviceCleanup.isPlaceholder(other.getMacAddress(), other.getIpAddress())) {
-                mergeUserData(other, owner);
-                scanResultRepository.deleteByDeviceId(other.getId());
-                deviceRepository.delete(other);
-                deviceRepository.flush();
-                log.info("Merged placeholder {} into {} at {}", other.getMacAddress(), owner.getMacAddress(), ip);
-            } else {
-                other.setIpAddress(null);
-                other.setOnline(false);
-            }
+            other.setIpAddress(null);
+            other.setOnline(false);
         }
-    }
-
-    private static void mergeUserData(Device from, Device to) {
-        if (isBlank(to.getCustomName())) {
-            to.setCustomName(from.getCustomName());
-        }
-        if (isBlank(to.getNotes())) {
-            to.setNotes(from.getNotes());
-        }
-        if (isBlank(to.getServiceUrl())) {
-            to.setServiceUrl(from.getServiceUrl());
-        }
-        to.setTrusted(to.isTrusted() || from.isTrusted());
-        to.setKnown(to.isKnown() || from.isKnown());
-        to.setPinned(to.isPinned() || from.isPinned());
-        if (to.getDeviceType() == null || to.getDeviceType() == DeviceType.UNKNOWN) {
-            to.setDeviceType(from.getDeviceType());
-        }
-        if (from.getFirstSeen() != null && (to.getFirstSeen() == null || from.getFirstSeen().isBefore(to.getFirstSeen()))) {
-            to.setFirstSeen(from.getFirstSeen());
-        }
-        for (DeviceServiceUrl url : List.copyOf(from.getServiceUrls())) {
-            to.addServiceUrl(new DeviceServiceUrl(to, url.getAlias(), url.getUrl()));
-        }
-        from.getServiceUrls().clear();
     }
 
     private void markOthersOffline(Set<Long> seenDeviceIds) {
@@ -172,9 +144,5 @@ public class DiscoveredHostReconciler {
                 device.setOnline(false);
             }
         }
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
     }
 }

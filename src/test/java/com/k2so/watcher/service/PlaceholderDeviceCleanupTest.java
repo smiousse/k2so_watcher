@@ -28,6 +28,7 @@ class PlaceholderDeviceCleanupTest {
         d.setMacAddress(mac);
         d.setIpAddress(ip);
         d.setCustomName(name);
+        d.setVendor(mac.toLowerCase().startsWith("fe:00:") ? "Unknown (Cross-VLAN)" : "Acme");
         return em.persistAndFlush(d);
     }
 
@@ -73,10 +74,17 @@ class PlaceholderDeviceCleanupTest {
 
     @Test
     void isPlaceholderRecognisesBothLegacyForms() {
-        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("fe:00:48:23:b8:cf", "10.40.30.56"));
-        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("FE:00:4C:A6:50:43", "10.40.30.1"));
-        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("00:00:10:40:30:40", "10.40.30.40"));
-        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:ED:7C:2B:D0:53", "10.40.30.170"));
-        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("0C:96:E6:20:E6:9B", "10.40.30.20"));
+        String cross = "Unknown (Cross-VLAN)";
+        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("fe:00:48:23:b8:cf", "10.40.30.56", cross));
+        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("FE:00:4C:A6:50:43", "10.40.30.1", cross));
+        assertTrue(PlaceholderDeviceCleanup.isPlaceholder("00:00:10:40:30:40", "10.40.30.40", cross));
+        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:ED:7C:2B:D0:53", "10.40.30.170", cross));
+        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("0C:96:E6:20:E6:9B", "10.40.30.20", "Foxconn"));
+    }
+
+    @Test
+    void realRandomizedMacStartingFe00IsNotAPlaceholder() {
+        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:00:12:34:56:78", "10.40.30.60", "Unknown"));
+        assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:00:12:34:56:78", "10.40.30.60", null));
     }
 }

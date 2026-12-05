@@ -43,6 +43,15 @@ public class NetworkScannerService {
 
     private volatile boolean scanInProgress = false;
 
+    /** Deep scans started automatically for new devices: at most 2 at once, queued. */
+    private static final int MAX_AUTO_DEEP_SCANS_PER_RUN = 10;
+    private final java.util.concurrent.ExecutorService autoDeepScans =
+            java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "auto-deep-scan");
+                t.setDaemon(true);
+                return t;
+            });
+
     // Check if running as root (UID 0) - if so, don't need sudo
     private final boolean isRoot = System.getProperty("user.name").equals("root") ||
                                    "0".equals(System.getenv("EUID")) ||
@@ -86,6 +95,7 @@ public class NetworkScannerService {
     }
 
     private void performScan(Long scanId) {
+        StringBuilder scanLog = new StringBuilder();
         try {
             NetworkScan scan = networkScanRepository.findById(scanId).orElse(null);
             if (scan == null) {
@@ -96,7 +106,6 @@ public class NetworkScannerService {
             List<String> ranges = ScanRanges.parse(scan.getNetworkRange());
             logger.info("Starting network scan {} on {}", scanId, ranges);
 
-            StringBuilder scanLog = new StringBuilder();
             List<DiscoveredHost> discovered = new ArrayList<>();
             for (String range : ranges) {
                 discovered.addAll(scanRange(scan, range, scanLog));
@@ -121,8 +130,10 @@ public class NetworkScannerService {
                 scanResultRepository.save(row);
                 if (entry.isNew()) {
                     newDevices++;
-                    logger.info("Scheduling deep scan for new device {} ({})", entry.device().getId(), entry.ip());
-                    performDeepScanAsync(entry.device().getId());
+                    if (newDevices <= MAX_AUTO_DEEP_SCANS_PER_RUN) {
+                        logger.info("Queueing deep scan for new device {} ({})", entry.device().getId(), entry.ip());
+                        autoDeepScans.submit(() -> performDeepScan(entry.device().getId()));
+                    }
                 }
             }
             if (!result.skippedWithoutMac().isEmpty()) {
@@ -130,6 +141,10 @@ public class NetworkScannerService {
                         .append(String.join("\n", result.skippedWithoutMac())).append("\n");
             }
 
+            if (newDevices > MAX_AUTO_DEEP_SCANS_PER_RUN) {
+                scanLog.append("\n").append(newDevices - MAX_AUTO_DEEP_SCANS_PER_RUN)
+                        .append(" new devices not deep-scanned automatically (limit per scan); use Deep Scan on the device page\n");
+            }
             scan.setScanLog(scanLog.toString());
             scan.setStatus("COMPLETED");
             scan.setCompletedAt(LocalDateTime.now());
@@ -151,6 +166,7 @@ public class NetworkScannerService {
                     errorMsg = errorMsg.substring(0, 997) + "...";
                 }
                 scan.setErrorMessage(errorMsg);
+                scan.setScanLog(scanLog.toString());
                 scan.setCompletedAt(LocalDateTime.now());
                 networkScanRepository.save(scan);
             }
@@ -161,7 +177,9 @@ public class NetworkScannerService {
 
     private List<DiscoveredHost> scanRange(NetworkScan scan, String range, StringBuilder scanLog) {
         List<Map<String, String>> hosts;
-        if (NetworkUtils.isToolAvailable("arp-scan") && "arp-scan".equals(scannerTool)) {
+        // arp-scan only works on a subnet this host is attached to; routed ranges need nmap
+        boolean local = isLocalRange(range);
+        if (local && NetworkUtils.isToolAvailable("arp-scan") && "arp-scan".equals(scannerTool)) {
             scan.setScannerTool("arp-scan");
             hosts = scanWithArpScan(range, scanLog);
         } else if (NetworkUtils.isToolAvailable("nmap")) {
@@ -474,6 +492,27 @@ public class NetworkScannerService {
     /**
      * Performs a deep scan asynchronously in a new thread.
      */
+    /** True when one of this host's IPv4 addresses lies inside {@code range}. */
+    static boolean isLocalRange(String range) {
+        try {
+            for (java.net.NetworkInterface nic : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                for (java.net.InetAddress addr : java.util.Collections.list(nic.getInetAddresses())) {
+                    if (addr instanceof java.net.Inet4Address && ScanRanges.contains(range, addr.getHostAddress())) {
+                        return true;
+                    }
+                }
+            }
+        } catch (java.net.SocketException e) {
+            logger.warn("Could not list network interfaces: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    @jakarta.annotation.PreDestroy
+    void stopAutoDeepScans() {
+        autoDeepScans.shutdownNow();
+    }
+
     public void performDeepScanAsync(Long deviceId) {
         new Thread(() -> performDeepScan(deviceId)).start();
     }

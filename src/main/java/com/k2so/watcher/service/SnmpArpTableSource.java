@@ -49,6 +49,9 @@ public class SnmpArpTableSource {
                               @Value("${k2so.network.snmp.community:}") String community,
                               @Value("${k2so.network.snmp.timeout-ms:2000}") int timeoutMillis) {
         this.enabled = enabled && !host.isBlank() && !community.isBlank();
+        if (enabled && !this.enabled) {
+            log.warn("SNMP is enabled but SNMP_HOST or SNMP_COMMUNITY is empty: routed hosts will have no MAC");
+        }
         this.host = host.trim();
         this.community = community;
         this.timeoutMillis = timeoutMillis;

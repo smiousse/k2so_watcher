@@ -2,7 +2,6 @@ package com.k2so.watcher.service;
 
 import com.k2so.watcher.dto.DiscoveredHost;
 import com.k2so.watcher.model.Device;
-import com.k2so.watcher.model.DeviceServiceUrl;
 import com.k2so.watcher.model.DeviceType;
 import com.k2so.watcher.repository.DeviceRepository;
 import com.k2so.watcher.repository.ScanResultRepository;
@@ -110,27 +109,37 @@ class DiscoveredHostReconcilerTest {
     }
 
     @Test
-    void namedPlaceholderAtSameIpIsMergedIntoTheRealDevice() {
-        Device placeholder = device("fe:00:48:23:b8:4d", "10.40.30.10");
-        placeholder.setCustomName("Mosquito Bridge");
+    void namedPlaceholderIsNeverMergedIntoWhoeverHasItsIpNow() {
+        Device placeholder = device("fe:00:48:23:b8:4d", "10.40.30.45");
+        placeholder.setCustomName("Kid's iPad");
         placeholder.setTrusted(true);
         placeholder.setKnown(true);
-        placeholder.setNotes("MQTT bridge");
-        placeholder.addServiceUrl(new DeviceServiceUrl(placeholder, "MQTT UI", ":8080"));
         em.persistAndFlush(placeholder);
         flush();
 
-        reconciler.reconcile(List.of(new DiscoveredHost("10.40.30.10", null, null, null)),
-                Map.of("10.40.30.10", "DC:A6:32:8E:00:12"));
+        reconciler.reconcile(List.of(new DiscoveredHost("10.40.30.45", null, null, null)),
+                Map.of("10.40.30.45", "DE:AD:BE:EF:00:01"));
         flush();
 
-        assertEquals(1, devices.count());
-        Device real = devices.findByMacAddress("DC:A6:32:8E:00:12").orElseThrow();
-        assertEquals("Mosquito Bridge", real.getCustomName());
-        assertTrue(real.isTrusted());
-        assertTrue(real.isKnown());
-        assertEquals("MQTT bridge", real.getNotes());
-        assertEquals(1, real.getServiceUrls().size());
+        Device newcomer = devices.findByMacAddress("DE:AD:BE:EF:00:01").orElseThrow();
+        assertNull(newcomer.getCustomName());
+        assertFalse(newcomer.isKnown());
+        assertFalse(newcomer.isTrusted());
+        Device kept = devices.findByMacAddress("fe:00:48:23:b8:4d").orElseThrow();
+        assertEquals("Kid's iPad", kept.getCustomName());
+        assertNull(kept.getIpAddress());
+    }
+
+    @Test
+    void hostAnsweringWithoutMacKeepsTheDeviceAtThatIpOnline() {
+        Device phone = device("5E:BA:A8:AA:8F:4B", "10.40.30.54");
+        phone.setOnline(true);
+        flush();
+
+        reconciler.reconcile(List.of(new DiscoveredHost("10.40.30.54", "", null, null)), Map.of());
+        flush();
+
+        assertTrue(devices.findByMacAddress("5E:BA:A8:AA:8F:4B").orElseThrow().isOnline());
     }
 
     @Test

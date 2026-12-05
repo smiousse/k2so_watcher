@@ -17,8 +17,8 @@ import java.util.Locale;
  * Removes the fake devices older scanner versions created for hosts on a routed VLAN
  * (no MAC visible): MACs like {@code fe:00:xx:xx:xx:xx} or {@code 00:00:} followed by the IP.
  * A new one appeared every time a phone changed IP. Placeholders carrying anything the
- * user entered (name, trusted/known flag, notes, pin, service links) are kept: the
- * scanner merges them into the real device once it sees that IP with a real MAC.
+ * user entered (name, trusted/known flag, notes, pin, service links) are kept for the
+ * user to review and delete; they are never merged automatically.
  * Safe to run on every start; it does nothing once the database is clean.
  */
 @Component
@@ -44,7 +44,7 @@ public class PlaceholderDeviceCleanup implements ApplicationRunner {
     @Transactional
     public int cleanup() {
         List<Device> junk = deviceRepository.findAll().stream()
-                .filter(d -> isPlaceholder(d.getMacAddress(), d.getIpAddress()))
+                .filter(d -> isPlaceholder(d.getMacAddress(), d.getIpAddress(), d.getVendor()))
                 .filter(d -> !hasUserData(d))
                 .toList();
         for (Device device : junk) {
@@ -57,15 +57,20 @@ public class PlaceholderDeviceCleanup implements ApplicationRunner {
         return junk.size();
     }
 
-    public static boolean isPlaceholder(String mac, String ip) {
+    /**
+     * Legacy placeholders: {@code 00:00:} followed by the IP octets, or {@code fe:00:...} on a
+     * device the old scanner tagged "Cross-VLAN". The vendor check keeps real randomized
+     * MACs that happen to start with FE:00 out of it.
+     */
+    public static boolean isPlaceholder(String mac, String ip, String vendor) {
         if (mac == null) {
             return false;
         }
         String m = mac.toLowerCase(Locale.ROOT);
-        if (m.startsWith("fe:00:")) {
+        if (ip != null && m.equals("00:00:" + ip.replace('.', ':'))) {
             return true;
         }
-        return ip != null && m.equals("00:00:" + ip.replace('.', ':'));
+        return m.startsWith("fe:00:") && vendor != null && vendor.contains("Cross-VLAN");
     }
 
     static boolean hasUserData(Device d) {
