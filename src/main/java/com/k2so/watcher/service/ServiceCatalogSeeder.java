@@ -58,7 +58,7 @@ public class ServiceCatalogSeeder implements ApplicationRunner {
         ServiceHost host = new ServiceHost("Docker host", "10.40.30.250", "DOCKER", icon("docker.svg"), 1);
         add(host, "K2SO Watcher", "http://10.40.30.250:8080", null, "k2so.svg");
         add(host, "Holohome", "http://10.40.30.250/holohome/", null, "holohome.svg");
-        add(host, "Portainer", "https://10.40.30.250:9443", null, "portainer.svg");
+        add(host, "Portainer", "https://10.40.30.250:9442", null, "portainer.svg");
         add(host, "SearXNG", "http://10.40.30.250:6060", null, "searxng.svg");
         return host;
     }

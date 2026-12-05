@@ -23,3 +23,6 @@
 @media (max-width: 1000px) {
     .svc-host-form { grid-template-columns: 48px 1fr 1fr; }
 }
+.container.svc-admin { max-width: none; padding-left: 28px; padding-right: 28px; }
+.svc-table input[name="url"], .svc-table input[name="publicUrl"] { min-width: 260px; }
+.svc-table input[name="name"] { min-width: 150px; }
