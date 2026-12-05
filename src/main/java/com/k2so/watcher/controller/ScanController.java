@@ -46,9 +46,13 @@ public class ScanController {
     }
 
     @GetMapping("/{id}")
-    public String scanDetail(@PathVariable Long id, Model model) {
-        NetworkScan scan = networkScannerService.getScanById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Scan not found"));
+    public String scanDetail(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+        java.util.Optional<NetworkScan> found = networkScannerService.getScanById(id);
+        if (found.isEmpty()) {
+            redirectAttributes.addFlashAttribute("error", "Scan " + id + " no longer exists (quick scans are kept 24 hours)");
+            return "redirect:/scan";
+        }
+        NetworkScan scan = found.get();
 
         List<ScanResult> results = networkScannerService.getScanResults(id);
 

@@ -110,6 +110,6 @@ public class ApiController {
     @GetMapping("/scans/recent")
     public ResponseEntity<List<NetworkScan>> getRecentScans(
             @RequestParam(value = "limit", defaultValue = "10") int limit) {
-        return ResponseEntity.ok(networkScannerService.getRecentScans(limit));
+        return ResponseEntity.ok(networkScannerService.getRecentScans(Math.max(1, Math.min(limit, 100))));
     }
 }

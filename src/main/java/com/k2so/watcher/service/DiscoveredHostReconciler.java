@@ -118,8 +118,7 @@ public class DiscoveredHostReconciler {
         if (host.hostname() != null && !host.hostname().isBlank()) {
             device.setHostname(host.hostname());
         }
-        String vendor = host.vendor() != null && !host.vendor().isBlank()
-                ? host.vendor() : macVendorService.lookupVendor(mac);
+        String vendor = vendorOf(host, mac);
         device.setVendor(vendor);
         if (device.getDeviceType() == null || device.getDeviceType() == DeviceType.UNKNOWN) {
             device.setDeviceType(identificationService.identifyDeviceType(device));
@@ -128,6 +127,20 @@ public class DiscoveredHostReconciler {
         device.setLastSeen(LocalDateTime.now());
         device = deviceRepository.save(device);
         return new Entry(device, isNew, ip, host.hostname(), vendor, cameOnline, previousSeen);
+    }
+
+    /**
+     * Our vendor list (current Wireshark data) first; the scanner's own string (nmap's
+     * years-old list) only when ours knows nothing, and never its "Unknown".
+     */
+    private String vendorOf(DiscoveredHost host, String mac) {
+        String looked = macVendorService.lookupVendor(mac);
+        if (!MacVendorService.UNKNOWN.equals(looked)) {
+            return looked;
+        }
+        String scanned = host.vendor() == null ? "" : host.vendor().trim();
+        // nmap and arp-scan print "(Unknown)" or "(Unknown: locally administered)"
+        return scanned.isEmpty() || scanned.toLowerCase(Locale.ROOT).contains("unknown") ? looked : scanned;
     }
 
     /**

@@ -104,6 +104,9 @@ k2so:
     enabled: ${SCHEDULER_ENABLED:true}
     # Cron expression for scheduled scans (default: 2 AM daily)
     cron: ${SCHEDULER_CRON:0 0 2 * * *}
+    # Quick scan keeping online state and device alerts fresh ("-" turns it off); kept 24 h.
+    # 5, 20, 35, 50 past the hour: never on the nightly scan's minute
+    quick-cron: ${QUICK_SCAN_CRON:0 5/15 * * * *}
 
   ai:
     # AI provider: openai, claude, custom

@@ -38,6 +38,15 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
+# Current MAC vendor list (Wireshark manuf); nmap's own list is years old. Optional: the
+# build goes on without it and K2SO falls back to nmap's list. Downloaded to a temp file
+# so a timeout never leaves half a list. Docker caches this layer: build with --no-cache
+# (Portainer: re-pull and redeploy without cache) to refresh it.
+RUN mkdir -p /usr/share/k2so \
+    && (curl -fsSL --max-time 60 https://www.wireshark.org/download/automated/data/manuf -o /tmp/manuf \
+        && mv /tmp/manuf /usr/share/k2so/manuf \
+        || echo "manuf download failed: vendor lookup falls back to nmap")
+
 # Create non-root user for security
 RUN groupadd -r k2so && useradd -r -g k2so k2so
 

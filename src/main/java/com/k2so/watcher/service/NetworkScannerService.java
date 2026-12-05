@@ -10,6 +10,7 @@ import com.k2so.watcher.util.ScanRanges;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +43,8 @@ public class NetworkScannerService {
     @Value("${k2so.network.scan-timeout:120}")
     private int scanTimeout;
 
-    private volatile boolean scanInProgress = false;
+    private final java.util.concurrent.atomic.AtomicBoolean scanInProgress =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /** Deep scans started automatically for new devices: at most 2 at once, queued. */
     private static final int MAX_AUTO_DEEP_SCANS_PER_RUN = 10;
@@ -73,28 +75,32 @@ public class NetworkScannerService {
     }
 
     public boolean isScanInProgress() {
-        return scanInProgress;
+        return scanInProgress.get();
     }
 
-    @Transactional
+    /**
+     * Starts a scan in the background. Not transactional on purpose: the scan row is
+     * committed by save() before the scan thread looks it up. Only one scan at a time,
+     * whoever starts it (scheduler, button, API).
+     */
     public NetworkScan startScan(String scanType) {
-        if (scanInProgress) {
+        if (!scanInProgress.compareAndSet(false, true)) {
             throw new IllegalStateException("A scan is already in progress");
         }
+        try {
+            NetworkScan scan = new NetworkScan();
+            scan.setScanType(scanType);
+            scan.setNetworkRange(defaultScanRange);
+            scan.setStatus("RUNNING");
+            scan = networkScanRepository.save(scan);
 
-        scanInProgress = true;
-        NetworkScan scan = new NetworkScan();
-        scan.setScanType(scanType);
-        scan.setNetworkRange(defaultScanRange);
-        scan.setStatus("RUNNING");
-        scan = networkScanRepository.save(scan);
-
-        final Long scanId = scan.getId();
-
-        // Run scan in separate thread
-        new Thread(() -> performScan(scanId)).start();
-
-        return scan;
+            final Long scanId = scan.getId();
+            new Thread(() -> performScan(scanId), "network-scan").start();
+            return scan;
+        } catch (RuntimeException e) {
+            scanInProgress.set(false);
+            throw e;
+        }
     }
 
     private void performScan(Long scanId) {
@@ -175,7 +181,7 @@ public class NetworkScannerService {
                 networkScanRepository.save(scan);
             }
         } finally {
-            scanInProgress = false;
+            scanInProgress.set(false);
         }
     }
 
@@ -370,12 +376,10 @@ public class NetworkScannerService {
         return null;
     }
 
+    /** Latest manual and nightly scans; quick scans are left out (see ScanHistoryService). */
     public List<NetworkScan> getRecentScans(int limit) {
-        List<NetworkScan> allScans = networkScanRepository.findAllOrderByStartedAtDesc();
-        if (allScans.size() > limit) {
-            return allScans.subList(0, limit);
-        }
-        return allScans;
+        return networkScanRepository.findByScanTypeNotOrderByStartedAtDesc(ScanHistoryService.QUICK,
+                PageRequest.of(0, Math.max(1, limit)));
     }
 
     public Optional<NetworkScan> getScanById(Long id) {
@@ -386,8 +390,9 @@ public class NetworkScannerService {
         return scanResultRepository.findByNetworkScanId(scanId);
     }
 
+    /** Latest manual or nightly scan (quick scans are short-lived and not listed). */
     public Optional<NetworkScan> getLatestScan() {
-        return networkScanRepository.findTopByOrderByStartedAtDesc();
+        return networkScanRepository.findFirstByScanTypeNotOrderByStartedAtDesc(ScanHistoryService.QUICK);
     }
 
     /**

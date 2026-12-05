@@ -1,5 +1,6 @@
 package com.k2so.watcher.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public class NetworkScan {
     @Column(name = "scanner_tool")
     private String scannerTool;
 
+    @JsonIgnore // each result points back here: serialising both ways loops forever
     @OneToMany(mappedBy = "networkScan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ScanResult> results = new ArrayList<>();
 

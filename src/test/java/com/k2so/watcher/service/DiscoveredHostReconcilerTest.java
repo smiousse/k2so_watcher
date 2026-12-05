@@ -155,7 +155,7 @@ class DiscoveredHostReconcilerTest {
         assertFalse(devices.findByMacAddress("AA:AA:AA:AA:AA:09").orElseThrow().isOnline());
         Device eero = devices.findByMacAddress("68:4A:76:90:16:6D").orElseThrow();
         assertTrue(eero.isOnline());
-        assertEquals("eero", eero.getVendor());
+        assertEquals("Acme", eero.getVendor(), "the vendor list wins over the scanner's string");
     }
 
     @Test
@@ -186,5 +186,25 @@ class DiscoveredHostReconcilerTest {
         assertFalse(cameOnline.get("A4:0E:2B:18:22:82"));
         assertTrue(cameOnline.get("AA:BB:CC:00:00:60"), "a new device comes online too");
         assertFalse(asleep.isOnline(), "helper persists devices offline");
+    }
+
+    @Test
+    void currentVendorListBeatsTheScannersOldOne() {
+        MacVendorService vendors = mock(MacVendorService.class);
+        when(vendors.lookupVendor("64:9D:38:02:48:D3")).thenReturn("Google, Inc.");
+        when(vendors.lookupVendor("AA:BB:CC:00:00:61")).thenReturn("Unknown");
+        when(vendors.lookupVendor("AA:BB:CC:00:00:62")).thenReturn("Unknown");
+        DeviceIdentificationService identify = mock(DeviceIdentificationService.class);
+        when(identify.identifyDeviceType(any())).thenReturn(DeviceType.UNKNOWN);
+        DiscoveredHostReconciler r = new DiscoveredHostReconciler(devices, scanResults, vendors, identify);
+
+        r.reconcile(List.of(
+                new DiscoveredHost("10.40.30.54", "64:9D:38:02:48:D3", null, "Unknown"),
+                new DiscoveredHost("10.40.30.61", "AA:BB:CC:00:00:61", null, "Acme Old Name"),
+                new DiscoveredHost("10.40.30.62", "AA:BB:CC:00:00:62", null, "(Unknown: locally administered)")), Map.of());
+
+        assertEquals("Google, Inc.", devices.findByMacAddress("64:9D:38:02:48:D3").orElseThrow().getVendor());
+        assertEquals("Acme Old Name", devices.findByMacAddress("AA:BB:CC:00:00:61").orElseThrow().getVendor());
+        assertEquals("Unknown", devices.findByMacAddress("AA:BB:CC:00:00:62").orElseThrow().getVendor());
     }
 }

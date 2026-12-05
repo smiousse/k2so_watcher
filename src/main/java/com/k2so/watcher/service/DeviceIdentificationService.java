@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -53,9 +54,12 @@ public class DeviceIdentificationService {
 
         // First, try to identify by vendor
         if (vendor != null && !vendor.equals("Unknown")) {
-            DeviceType vendorType = VENDOR_TYPE_MAP.get(vendor);
-            if (vendorType != null) {
-                return vendorType;
+            // registered names are long ("Apple, Inc."): match the start, ignoring case
+            String lower = vendor.toLowerCase(Locale.ROOT);
+            for (Map.Entry<String, DeviceType> e : VENDOR_TYPE_MAP.entrySet()) {
+                if (lower.startsWith(e.getKey().toLowerCase(Locale.ROOT))) {
+                    return e.getValue();
+                }
             }
         }
 

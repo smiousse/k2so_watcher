@@ -40,4 +40,30 @@ class ApiControllerTest {
                 .andExpect(jsonPath("$[0].serviceUrls[0].fullUrl").value("http://10.40.30.250:8080"))
                 .andExpect(jsonPath("$[0].serviceUrls[0].device").doesNotExist());
     }
+
+    @Test
+    void scanWithResultsSerializesWithoutLooping() throws Exception {
+        com.k2so.watcher.model.NetworkScan scan = new com.k2so.watcher.model.NetworkScan();
+        scan.setId(1058L);
+        scan.setScanType("MANUAL");
+        com.k2so.watcher.model.ScanResult row = new com.k2so.watcher.model.ScanResult();
+        row.setNetworkScan(scan);
+        row.setIpAddress("10.40.30.54");
+        scan.getResults().add(row);
+        when(networkScannerService.getScanById(1058L)).thenReturn(java.util.Optional.of(scan));
+
+        mvc.perform(get("/api/scan/1058").header("Host", "10.40.30.250:8080"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1058))
+                .andExpect(jsonPath("$.results").doesNotExist());
+    }
+
+    @Test
+    void recentScansLimitIsClamped() throws Exception {
+        when(networkScannerService.getRecentScans(org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of());
+
+        mvc.perform(get("/api/scans/recent").param("limit", "0").header("Host", "10.40.30.250:8080"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(networkScannerService).getRecentScans(1);
+    }
 }

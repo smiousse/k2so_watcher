@@ -25,6 +25,8 @@ services:
       - K2SO_BASE_URL=${K2SO_BASE_URL:-http://10.40.30.250:8080}
       - SCHEDULER_ENABLED=true
       - SCHEDULER_CRON=0 0 2 * * *
+      # Quick scan every 15 minutes for live status and alerts; "-" turns it off
+      - QUICK_SCAN_CRON=${QUICK_SCAN_CRON:-0 5/15 * * * *}
       - AI_ENABLED=false
       - JAVA_OPTS=-Xmx512m -Xms256m -Duser.timezone=America/New_York
       - TZ=America/New_York
