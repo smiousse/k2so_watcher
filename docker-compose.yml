@@ -18,6 +18,11 @@ services:
       - SNMP_HOST=10.40.30.1
       - SNMP_COMMUNITY=${SNMP_COMMUNITY:-}
       - SCANNER_TOOL=nmap
+      # Device alerts through Home Assistant (stack variables; off while HA_URL or HA_TOKEN is empty)
+      - HA_URL=${HA_URL:-}
+      - HA_TOKEN=${HA_TOKEN:-}
+      - HA_NOTIFY_SERVICE=${HA_NOTIFY_SERVICE:-notify}
+      - K2SO_BASE_URL=${K2SO_BASE_URL:-http://10.40.30.250:8080}
       - SCHEDULER_ENABLED=true
       - SCHEDULER_CRON=0 0 2 * * *
       - AI_ENABLED=false

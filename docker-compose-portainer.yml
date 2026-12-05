@@ -13,6 +13,11 @@ services:
       - SERVER_PORT=8080
       - NETWORK_SCAN_RANGE=10.40.30.0/24
       - SCANNER_TOOL=nmap
+      # Device alerts through Home Assistant (stack variables; off while HA_URL or HA_TOKEN is empty)
+      - HA_URL=${HA_URL:-}
+      - HA_TOKEN=${HA_TOKEN:-}
+      - HA_NOTIFY_SERVICE=${HA_NOTIFY_SERVICE:-notify}
+      - K2SO_BASE_URL=${K2SO_BASE_URL:-http://10.40.30.250:8080}
       - SCHEDULER_ENABLED=true
       - SCHEDULER_CRON=0 0 2 * * *
       - AI_ENABLED=false
