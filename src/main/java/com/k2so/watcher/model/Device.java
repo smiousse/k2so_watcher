@@ -79,7 +79,10 @@ public class Device {
 
     @PrePersist
     protected void onCreate() {
-        firstSeen = LocalDateTime.now();
+        // keep a firstSeen carried over from a merged record
+        if (firstSeen == null) {
+            firstSeen = LocalDateTime.now();
+        }
         lastSeen = LocalDateTime.now();
     }
 

@@ -56,12 +56,19 @@ k2so:
   # localhost and this machine's hostname are always allowed. Blocks DNS rebinding.
   allowed-hosts: ${ALLOWED_HOSTS:}
   network:
-    # Network range to scan (CIDR notation)
-    scan-range: ${NETWORK_SCAN_RANGE:10.40.30.0/24}
+    # Networks to scan, comma separated CIDRs. Scan each VLAN separately: the one this
+    # host sits on gets MACs from the scan, routed ones get them from the router (SNMP).
+    scan-range: ${NETWORK_SCAN_RANGE:10.40.30.128/25,10.40.30.0/25}
     # Scanner tool preference: arp-scan, nmap, ping
     scanner-tool: ${SCANNER_TOOL:arp-scan}
     # Scan timeout in seconds
     scan-timeout: ${SCAN_TIMEOUT:120}
+    # Router ARP table over SNMPv2c (read-only): MAC addresses for hosts on routed VLANs
+    snmp:
+      enabled: ${SNMP_ENABLED:false}
+      host: ${SNMP_HOST:10.40.30.1}
+      community: ${SNMP_COMMUNITY:}
+      timeout-ms: ${SNMP_TIMEOUT_MS:2000}
 
   scheduler:
     # Enable scheduled scans

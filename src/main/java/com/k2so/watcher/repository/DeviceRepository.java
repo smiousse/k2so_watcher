@@ -14,7 +14,8 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
 
     Optional<Device> findByMacAddress(String macAddress);
 
-    Optional<Device> findByIpAddress(String ipAddress);
+    /** Several devices may briefly share an IP (address reassigned); never assume one. */
+    List<Device> findAllByIpAddress(String ipAddress);
 
     boolean existsByMacAddress(String macAddress);
 

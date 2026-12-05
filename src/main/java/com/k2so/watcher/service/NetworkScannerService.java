@@ -1,10 +1,12 @@
 package com.k2so.watcher.service;
 
+import com.k2so.watcher.dto.DiscoveredHost;
 import com.k2so.watcher.model.*;
 import com.k2so.watcher.repository.DeviceRepository;
 import com.k2so.watcher.repository.NetworkScanRepository;
 import com.k2so.watcher.repository.ScanResultRepository;
 import com.k2so.watcher.util.NetworkUtils;
+import com.k2so.watcher.util.ScanRanges;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,8 +29,8 @@ public class NetworkScannerService {
     private final DeviceRepository deviceRepository;
     private final NetworkScanRepository networkScanRepository;
     private final ScanResultRepository scanResultRepository;
-    private final MacVendorService macVendorService;
-    private final DeviceIdentificationService deviceIdentificationService;
+    private final DiscoveredHostReconciler reconciler;
+    private final SnmpArpTableSource snmpArpTableSource;
 
     @Value("${k2so.network.scan-range:192.168.1.0/24}")
     private String defaultScanRange;
@@ -49,13 +51,13 @@ public class NetworkScannerService {
     public NetworkScannerService(DeviceRepository deviceRepository,
                                   NetworkScanRepository networkScanRepository,
                                   ScanResultRepository scanResultRepository,
-                                  MacVendorService macVendorService,
-                                  DeviceIdentificationService deviceIdentificationService) {
+                                  DiscoveredHostReconciler reconciler,
+                                  SnmpArpTableSource snmpArpTableSource) {
         this.deviceRepository = deviceRepository;
         this.networkScanRepository = networkScanRepository;
         this.scanResultRepository = scanResultRepository;
-        this.macVendorService = macVendorService;
-        this.deviceIdentificationService = deviceIdentificationService;
+        this.reconciler = reconciler;
+        this.snmpArpTableSource = snmpArpTableSource;
     }
 
     public boolean isScanInProgress() {
@@ -91,176 +93,52 @@ public class NetworkScannerService {
                 return;
             }
 
-            logger.info("Starting network scan: {} on range {}", scanId, scan.getNetworkRange());
+            List<String> ranges = ScanRanges.parse(scan.getNetworkRange());
+            logger.info("Starting network scan {} on {}", scanId, ranges);
 
-            // Mark all devices as offline before scan
-            List<Device> allDevices = deviceRepository.findAll();
-            for (Device device : allDevices) {
-                device.setOnline(false);
-                deviceRepository.save(device);
+            StringBuilder scanLog = new StringBuilder();
+            List<DiscoveredHost> discovered = new ArrayList<>();
+            for (String range : ranges) {
+                discovered.addAll(scanRange(scan, range, scanLog));
             }
 
-            List<Map<String, String>> discoveredHosts;
-            StringBuilder scanLogBuilder = new StringBuilder();
-
-            // Try different scanning methods
-            if (NetworkUtils.isToolAvailable("arp-scan") && "arp-scan".equals(scannerTool)) {
-                scan.setScannerTool("arp-scan");
-                discoveredHosts = scanWithArpScan(scan.getNetworkRange(), scanLogBuilder);
-            } else if (NetworkUtils.isToolAvailable("nmap")) {
-                scan.setScannerTool("nmap");
-                discoveredHosts = scanWithNmap(scan.getNetworkRange(), scanLogBuilder);
-            } else {
-                scan.setScannerTool("ping");
-                discoveredHosts = scanWithPing(scan.getNetworkRange(), scanLogBuilder);
+            Map<String, String> arpTable = snmpArpTableSource.fetch();
+            if (snmpArpTableSource.isEnabled()) {
+                scanLog.append("\n--- Router ARP table (SNMP): ").append(arpTable.size()).append(" entries ---\n");
             }
 
-            scan.setScanLog(scanLogBuilder.toString());
-
+            DiscoveredHostReconciler.Result result = reconciler.reconcile(discovered, arpTable);
             int newDevices = 0;
-            int skippedDevices = 0;
-            Set<String> processedMacs = new HashSet<>();
-            Set<String> processedIps = new HashSet<>();
-            StringBuilder skippedLog = new StringBuilder();
-
-            for (Map<String, String> host : discoveredHosts) {
-                String macAddress = host.get("mac");
-                String ipAddress = host.get("ip");
-                String hostname = host.get("hostname");
-                String scannedVendor = host.get("vendor");
-
-                if (ipAddress == null || ipAddress.isEmpty()) {
-                    continue;
-                }
-
-                // Skip if we've already processed this IP in this scan
-                if (processedIps.contains(ipAddress)) {
-                    logger.debug("Skipping duplicate IP address in scan results: {}", ipAddress);
-                    continue;
-                }
-
-                boolean hasMac = macAddress != null && !macAddress.isEmpty();
-                if (hasMac) {
-                    macAddress = NetworkUtils.normalizeMacAddress(macAddress);
-                    // Skip if we've already processed this MAC in this scan (duplicate scan result)
-                    if (processedMacs.contains(macAddress)) {
-                        logger.debug("Skipping duplicate MAC address in scan results: {}", macAddress);
-                        continue;
-                    }
-                    processedMacs.add(macAddress);
-                }
-
-                // Find or create device - MAC is the primary identifier
-                Device device = null;
-                Device deviceByIp = null;
-
-                if (hasMac) {
-                    device = deviceRepository.findByMacAddress(macAddress).orElse(null);
-                }
-
-                // Check if IP already exists in database
-                deviceByIp = deviceRepository.findByIpAddress(ipAddress).orElse(null);
-
-                if (device == null && deviceByIp != null) {
-                    // A device with this IP already exists
-                    if (!hasMac) {
-                        // No new MAC to set, use the existing device
-                        device = deviceByIp;
-                    } else if (deviceByIp.getMacAddress() == null ||
-                               deviceByIp.getMacAddress().startsWith("fe:00:") ||
-                               deviceByIp.getMacAddress().equals(macAddress)) {
-                        // Device has no MAC, has a placeholder MAC, or same MAC - safe to update
-                        device = deviceByIp;
-                    } else {
-                        // A device exists at this IP with a different real MAC
-                        // Skip this device to prevent duplicates
-                        skippedDevices++;
-                        String skipMsg = String.format("Skipped: IP %s (MAC: %s) - IP already assigned to device '%s' (MAC: %s)",
-                                ipAddress, macAddress, deviceByIp.getDisplayName(), deviceByIp.getMacAddress());
-                        skippedLog.append(skipMsg).append("\n");
-                        logger.info(skipMsg);
-                        processedIps.add(ipAddress);
-                        continue;
-                    }
-                }
-
-                boolean isNew = (device == null);
-
-                if (isNew) {
-                    device = new Device();
-                    device.setKnown(false);
+            for (DiscoveredHostReconciler.Entry entry : result.entries()) {
+                ScanResult row = new ScanResult();
+                row.setNetworkScan(scan);
+                row.setDevice(entry.device());
+                row.setMacAddress(entry.device().getMacAddress());
+                row.setIpAddress(entry.ip());
+                row.setHostname(entry.hostname());
+                row.setVendor(entry.vendor());
+                row.setNewDevice(entry.isNew());
+                scanResultRepository.save(row);
+                if (entry.isNew()) {
                     newDevices++;
-                }
-
-                // Update MAC if we have one (might get MAC later for cross-VLAN device)
-                if (hasMac) {
-                    device.setMacAddress(macAddress);
-                } else if (device.getMacAddress() == null) {
-                    // No MAC available - generate a unique placeholder that won't collide with real MACs
-                    // Using fe:xx format which is in the locally administered range
-                    device.setMacAddress("fe:00:" + String.format("%02x", (ipAddress.hashCode() >> 24) & 0xff) + ":" +
-                            String.format("%02x", (ipAddress.hashCode() >> 16) & 0xff) + ":" +
-                            String.format("%02x", (ipAddress.hashCode() >> 8) & 0xff) + ":" +
-                            String.format("%02x", ipAddress.hashCode() & 0xff));
-                }
-
-                processedIps.add(ipAddress);
-
-                device.setIpAddress(ipAddress);
-                if (hostname != null && !hostname.isEmpty()) {
-                    device.setHostname(hostname);
-                }
-
-                // Use vendor from scan output if available, otherwise lookup by MAC
-                String vendor = (scannedVendor != null && !scannedVendor.isEmpty())
-                    ? scannedVendor
-                    : (hasMac ? macVendorService.lookupVendor(macAddress) : "Unknown (Cross-VLAN)");
-                device.setVendor(vendor);
-
-                // Identify device type if unknown
-                if (device.getDeviceType() == null || device.getDeviceType() == DeviceType.UNKNOWN) {
-                    device.setDeviceType(deviceIdentificationService.identifyDeviceType(device));
-                }
-
-                device.setOnline(true);
-                device.setLastSeen(LocalDateTime.now());
-
-                device = deviceRepository.save(device);
-
-                // Create scan result
-                ScanResult result = new ScanResult();
-                result.setNetworkScan(scan);
-                result.setDevice(device);
-                result.setMacAddress(device.getMacAddress());
-                result.setIpAddress(ipAddress);
-                result.setHostname(hostname);
-                result.setVendor(vendor);
-                result.setNewDevice(isNew);
-                scanResultRepository.save(result);
-
-                // Auto-trigger deep scan for new devices
-                if (isNew && ipAddress != null && !ipAddress.isEmpty()) {
-                    final Long deviceId = device.getId();
-                    logger.info("Scheduling deep scan for new device {} ({})", deviceId, ipAddress);
-                    performDeepScanAsync(deviceId);
+                    logger.info("Scheduling deep scan for new device {} ({})", entry.device().getId(), entry.ip());
+                    performDeepScanAsync(entry.device().getId());
                 }
             }
-
-            // Append skipped devices log to scan log
-            if (skippedDevices > 0) {
-                String currentLog = scan.getScanLog() != null ? scan.getScanLog() : "";
-                scan.setScanLog(currentLog + "\n--- Skipped Devices (Duplicate IPs) ---\n" + skippedLog.toString());
+            if (!result.skippedWithoutMac().isEmpty()) {
+                scanLog.append("\n--- Answered without a known MAC (not recorded) ---\n")
+                        .append(String.join("\n", result.skippedWithoutMac())).append("\n");
             }
 
-            // Update scan status
+            scan.setScanLog(scanLog.toString());
             scan.setStatus("COMPLETED");
             scan.setCompletedAt(LocalDateTime.now());
-            scan.setDevicesFound(discoveredHosts.size() - skippedDevices);
+            scan.setDevicesFound(result.entries().size());
             scan.setNewDevices(newDevices);
             networkScanRepository.save(scan);
 
-            logger.info("Scan completed: {} devices found, {} new, {} skipped (duplicate IPs)",
-                    discoveredHosts.size() - skippedDevices, newDevices, skippedDevices);
+            logger.info("Scan completed: {} devices, {} new, {} without MAC",
+                    result.entries().size(), newDevices, result.skippedWithoutMac().size());
 
         } catch (Exception e) {
             logger.error("Error during network scan", e);
@@ -279,6 +157,23 @@ public class NetworkScannerService {
         } finally {
             scanInProgress = false;
         }
+    }
+
+    private List<DiscoveredHost> scanRange(NetworkScan scan, String range, StringBuilder scanLog) {
+        List<Map<String, String>> hosts;
+        if (NetworkUtils.isToolAvailable("arp-scan") && "arp-scan".equals(scannerTool)) {
+            scan.setScannerTool("arp-scan");
+            hosts = scanWithArpScan(range, scanLog);
+        } else if (NetworkUtils.isToolAvailable("nmap")) {
+            scan.setScannerTool("nmap");
+            hosts = scanWithNmap(range, scanLog);
+        } else {
+            scan.setScannerTool("ping");
+            hosts = scanWithPing(range, scanLog);
+        }
+        return hosts.stream()
+                .map(h -> new DiscoveredHost(h.get("ip"), h.get("mac"), h.get("hostname"), h.get("vendor")))
+                .toList();
     }
 
     private List<Map<String, String>> scanWithArpScan(String networkRange, StringBuilder scanLog) {

@@ -120,6 +120,13 @@
         </dependency>
 
         <!-- Testing -->
+        <!-- SNMP: read the router's ARP table to get MACs of hosts on routed VLANs -->
+        <dependency>
+            <groupId>org.snmp4j</groupId>
+            <artifactId>snmp4j</artifactId>
+            <version>3.8.2</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
