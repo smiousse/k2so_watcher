@@ -88,6 +88,17 @@ k2so:
   inventory:
     path: ${INVENTORY_PATH:./data/network_inventory.json}
 
+  # Address of this app, for links in notifications (e.g. http://10.40.30.250:8080)
+  base-url: ${K2SO_BASE_URL:}
+
+  # Device alerts through a Home Assistant notify service (off without URL and token)
+  notifications:
+    home-assistant:
+      url: ${HA_URL:}
+      token: ${HA_TOKEN:}
+      notify-service: ${HA_NOTIFY_SERVICE:notify}
+      timeout-ms: ${HA_TIMEOUT_MS:5000}
+
   scheduler:
     # Enable scheduled scans
     enabled: ${SCHEDULER_ENABLED:true}

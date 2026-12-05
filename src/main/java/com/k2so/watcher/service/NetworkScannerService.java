@@ -31,6 +31,7 @@ public class NetworkScannerService {
     private final ScanResultRepository scanResultRepository;
     private final DiscoveredHostReconciler reconciler;
     private final SnmpArpTableSource snmpArpTableSource;
+    private final DeviceAlertService deviceAlertService;
 
     @Value("${k2so.network.scan-range:192.168.1.0/24}")
     private String defaultScanRange;
@@ -61,12 +62,14 @@ public class NetworkScannerService {
                                   NetworkScanRepository networkScanRepository,
                                   ScanResultRepository scanResultRepository,
                                   DiscoveredHostReconciler reconciler,
-                                  SnmpArpTableSource snmpArpTableSource) {
+                                  SnmpArpTableSource snmpArpTableSource,
+                                  DeviceAlertService deviceAlertService) {
         this.deviceRepository = deviceRepository;
         this.networkScanRepository = networkScanRepository;
         this.scanResultRepository = scanResultRepository;
         this.reconciler = reconciler;
         this.snmpArpTableSource = snmpArpTableSource;
+        this.deviceAlertService = deviceAlertService;
     }
 
     public boolean isScanInProgress() {
@@ -136,6 +139,7 @@ public class NetworkScannerService {
                     }
                 }
             }
+            deviceAlertService.onScan(result.entries());
             if (!result.skippedWithoutMac().isEmpty()) {
                 scanLog.append("\n--- Answered without a known MAC (not recorded) ---\n")
                         .append(String.join("\n", result.skippedWithoutMac())).append("\n");

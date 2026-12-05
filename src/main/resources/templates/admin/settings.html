@@ -59,6 +59,26 @@
 
         <div class="card">
             <div class="card-header">
+                <h3 class="card-title">Device Alerts (Home Assistant)</h3>
+                <span class="badge" th:classappend="${haConfigured} ? 'badge-online' : 'badge-offline'"
+                      th:text="${haConfigured} ? 'On' : 'Off'">Off</span>
+            </div>
+            <p class="text-muted">A notification when a scan finds a new device, or when a device not marked
+                known comes back online (each device at most once every 12 hours).</p>
+            <div class="info-row">
+                <span class="info-label">Sends to</span>
+                <span class="info-value" th:text="${haTarget}">not configured</span>
+            </div>
+            <p class="text-muted" th:unless="${haConfigured}">Set <code>HA_URL</code>, <code>HA_TOKEN</code>
+                (a long-lived access token) and <code>HA_NOTIFY_SERVICE</code> in the stack environment, and
+                <code>K2SO_BASE_URL</code> for links in the notification.</p>
+            <form th:action="@{/admin/notifications/test}" method="post" class="mt-1">
+                <button type="submit" class="btn btn-secondary" th:disabled="${!haConfigured}">Send test notification</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
                 <h3 class="card-title">System Information</h3>
             </div>
             <div class="info-row">

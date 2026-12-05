@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -164,5 +165,26 @@ class DiscoveredHostReconcilerTest {
                 new DiscoveredHost("10.40.30.3", "68:4A:76:90:16:6D", null, null)), Map.of());
 
         assertEquals(1, result.entries().size());
+    }
+
+    @Test
+    void entrySaysWhetherTheDeviceJustCameOnline() {
+        Device asleep = device("62:1F:4A:D8:B8:C8", "10.40.30.52");
+        Device awake = device("A4:0E:2B:18:22:82", "10.40.30.34");
+        awake.setOnline(true);
+        em.persistAndFlush(awake);
+        flush();
+
+        DiscoveredHostReconciler.Result result = reconciler.reconcile(List.of(
+                new DiscoveredHost("10.40.30.52", "62:1F:4A:D8:B8:C8", null, null),
+                new DiscoveredHost("10.40.30.34", "A4:0E:2B:18:22:82", null, null),
+                new DiscoveredHost("10.40.30.60", "AA:BB:CC:00:00:60", null, null)), Map.of());
+
+        Map<String, Boolean> cameOnline = new HashMap<>();
+        result.entries().forEach(e -> cameOnline.put(e.device().getMacAddress(), e.cameOnline()));
+        assertTrue(cameOnline.get("62:1F:4A:D8:B8:C8"));
+        assertFalse(cameOnline.get("A4:0E:2B:18:22:82"));
+        assertTrue(cameOnline.get("AA:BB:CC:00:00:60"), "a new device comes online too");
+        assertFalse(asleep.isOnline(), "helper persists devices offline");
     }
 }

@@ -44,7 +44,12 @@ public class DiscoveredHostReconciler {
         this.identificationService = identificationService;
     }
 
-    public record Entry(Device device, boolean isNew, String ip, String hostname, String vendor) {
+    /**
+     * {@code cameOnline}: offline (or new) before this scan, online now.
+     * {@code previousSeen}: when it was last seen before this scan (null for a new device).
+     */
+    public record Entry(Device device, boolean isNew, String ip, String hostname, String vendor,
+                        boolean cameOnline, LocalDateTime previousSeen) {
     }
 
     public record Result(List<Entry> entries, List<String> skippedWithoutMac) {
@@ -104,6 +109,8 @@ public class DiscoveredHostReconciler {
             return d;
         });
         boolean isNew = existing.isEmpty();
+        boolean cameOnline = isNew || !device.isOnline();
+        LocalDateTime previousSeen = isNew ? null : device.getLastSeen();
 
         claimIp(device, ip);
 
@@ -120,7 +127,7 @@ public class DiscoveredHostReconciler {
         device.setOnline(true);
         device.setLastSeen(LocalDateTime.now());
         device = deviceRepository.save(device);
-        return new Entry(device, isNew, ip, host.hostname(), vendor);
+        return new Entry(device, isNew, ip, host.hostname(), vendor, cameOnline, previousSeen);
     }
 
     /**

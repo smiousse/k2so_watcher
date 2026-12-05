@@ -3,6 +3,7 @@ package com.k2so.watcher.controller;
 import com.k2so.watcher.model.AppSettings;
 import com.k2so.watcher.service.AppSettingsService;
 import com.k2so.watcher.service.BackupService;
+import com.k2so.watcher.service.HomeAssistantNotifier;
 import com.k2so.watcher.service.SambaBackupService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,12 +26,15 @@ public class AdminController {
     private final AppSettingsService appSettingsService;
     private final BackupService backupService;
     private final SambaBackupService sambaBackupService;
+    private final HomeAssistantNotifier homeAssistantNotifier;
 
     public AdminController(AppSettingsService appSettingsService,
-                          BackupService backupService, SambaBackupService sambaBackupService) {
+                          BackupService backupService, SambaBackupService sambaBackupService,
+                          HomeAssistantNotifier homeAssistantNotifier) {
         this.appSettingsService = appSettingsService;
         this.backupService = backupService;
         this.sambaBackupService = sambaBackupService;
+        this.homeAssistantNotifier = homeAssistantNotifier;
     }
 
     @GetMapping("/settings")
@@ -40,6 +44,8 @@ public class AdminController {
         model.addAttribute("backups", backupService.listBackups());
         model.addAttribute("javaVersion", System.getProperty("java.version"));
         model.addAttribute("osInfo", System.getProperty("os.name") + " " + System.getProperty("os.version"));
+        model.addAttribute("haConfigured", homeAssistantNotifier.isConfigured());
+        model.addAttribute("haTarget", homeAssistantNotifier.describe());
 
         // Samba backup settings
         model.addAttribute("sambaEnabled", "true".equalsIgnoreCase(
