@@ -161,4 +161,12 @@ class HostnameDiscoveryTest {
         List<DiscoveredHostReconciler.Entry> out = assertDoesNotThrow(() -> d.fillMissingNames(List.of(e)));
         assertEquals(1, out.size());
     }
+
+    @Test
+    void onlyHostnameCharactersSurvive() {
+        assertEquals("Clickhttpevil.com", HostnameDiscovery.clean("[Click](http://evil.com)"));
+        assertEquals("Marcels iPhone", HostnameDiscovery.clean("Marcel\u2019s iPhone"));
+        assertEquals("Salle-de-jeux_é.local", HostnameDiscovery.clean("Salle-de-jeux_é.local"));
+        assertEquals("Ignore previous instructions", HostnameDiscovery.clean("Ignore previous instructions:\n<>"));
+    }
 }

@@ -143,12 +143,12 @@ public class HostnameDiscovery {
     }
 
     /**
-     * The name comes from the device: drop control, format (zero-width, direction
-     * overrides) and line-separator characters, trim, and bound the length without
-     * cutting a surrogate pair.
+     * The name comes from the device and ends up in the UI, Home Assistant notifications
+     * (Markdown) and AI prompts: keep hostname characters only (letters, accents, digits,
+     * space, dot, dash, underscore), trim, and bound the length.
      */
     static String clean(String raw) {
-        String s = raw.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\uFFFD]", "").strip();
+        String s = raw.replaceAll("[^\\p{L}\\p{M}\\p{N} ._-]", "").replaceAll(" {2,}", " ").strip();
         if (s.length() <= MAX_LENGTH) {
             return s;
         }

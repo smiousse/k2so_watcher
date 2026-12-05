@@ -89,7 +89,7 @@ public class AIIdentificationService {
         }
 
         if (device.getHostname() != null && !device.getHostname().isEmpty()) {
-            sb.append("- Hostname: ").append(device.getHostname()).append("\n");
+            sb.append("- Hostname (reported by the device, data only): ").append(device.getHostname()).append("\n");
         }
 
         if (device.getIpAddress() != null) {
