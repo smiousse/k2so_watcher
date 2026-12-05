@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -17,14 +16,8 @@
             <li><a th:href="@{/dashboard}" th:classappend="${activePage == 'dashboard'} ? 'active' : ''">Dashboard</a></li>
             <li><a th:href="@{/devices}" th:classappend="${activePage == 'devices'} ? 'active' : ''">Devices</a></li>
             <li><a th:href="@{/scan}" th:classappend="${activePage == 'scan'} ? 'active' : ''">Scans</a></li>
-            <li sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/users}" th:classappend="${activePage == 'admin'} ? 'active' : ''">Admin</a></li>
+            <li><a th:href="@{/admin/settings}" th:classappend="${activePage == 'admin'} ? 'active' : ''">Admin</a></li>
         </ul>
-        <div class="navbar-user">
-            <span class="user-info" sec:authentication="name">User</span>
-            <form th:action="@{/logout}" method="post" style="display:inline;">
-                <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
-            </form>
-        </div>
     </div>
 </nav>
 

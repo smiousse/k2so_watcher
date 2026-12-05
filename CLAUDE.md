@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 K2SO Watcher is a Java Spring Boot network scanner application with a dark cyberpunk-themed web UI. It discovers and tracks devices on networks, identifies device types using heuristics and optional AI integration, and provides network security monitoring capabilities.
 
-**Tech Stack**: Java 17, Spring Boot 3.2.1, Jetty, H2 Database, Spring Security with TOTP 2FA, Thymeleaf, Maven
+**Tech Stack**: Java 17, Spring Boot 3.2.1, Jetty, H2 Database, Thymeleaf, Maven
 
 ## Build & Run Commands
 
@@ -54,11 +54,10 @@ Controllers → Services → Repositories → H2 Database
 - **Device**: Network device (MAC as unique key), tracks IP, hostname, vendor, device type, online status, open ports, OS detection, AI identification
 - **NetworkScan**: Scan operation metadata (type, range, status, device counts, logs)
 - **ScanResult**: Links Device to NetworkScan with per-scan status
-- **User**: Authentication with BCrypt password, TOTP secret, role (ADMIN/USER), login lockout tracking
 
 ### Security
 
-Spring Security with mandatory TOTP 2FA on first login. SecurityConfig enforces role-based access, CSRF protection, and max 1 concurrent session per user.
+No authentication: the app is intended for a trusted local network only. Spring Security was removed entirely (no login, no CSRF).
 
 ## Configuration
 

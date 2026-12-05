@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{layout/main :: head('Application Settings')}"></head>
 <body>
     <nav th:replace="~{layout/main :: navbar}"></nav>
@@ -14,7 +13,6 @@
         <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
         <div class="filter-tabs mb-3">
-            <a th:href="@{/admin/users}" class="filter-tab">Users</a>
             <a th:href="@{/admin/settings}" class="filter-tab active">Settings</a>
         </div>
 
@@ -252,14 +250,10 @@
             resultDiv.className = 'mt-2 alert alert-info';
             resultDiv.textContent = 'Testing connection...';
 
-            const csrfToken = document.querySelector('input[name="_csrf"]')?.value ||
-                              document.querySelector('meta[name="_csrf"]')?.content;
-
             fetch('/admin/settings/samba/test', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-CSRF-TOKEN': csrfToken
+                    'Content-Type': 'application/x-www-form-urlencoded'
                 },
                 body: new URLSearchParams({
                     host: host,

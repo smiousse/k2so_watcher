@@ -59,8 +59,6 @@ services:
       - k2so-backups:/app/backups
     environment:
       - SERVER_PORT=8080
-      - ADMIN_USERNAME=admin
-      - ADMIN_PASSWORD=Rjb5p9rw!
       - NETWORK_SCAN_RANGE=10.40.30.0/24
       - SCANNER_TOOL=nmap
       - SCHEDULER_ENABLED=true
@@ -73,7 +71,7 @@ services:
       - NET_ADMIN
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/login"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/dashboard"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -103,7 +101,6 @@ Scroll down to **Environment variables** and add any custom settings:
 
 | Variable | Value | Description |
 |----------|-------|-------------|
-| `ADMIN_PASSWORD` | `your-secure-password` | Change default admin password |
 | `NETWORK_SCAN_RANGE` | `192.168.1.0/24` | Your network range |
 | `SERVER_PORT` | `8080` | Application port |
 
@@ -116,8 +113,7 @@ Scroll down to **Environment variables** and add any custom settings:
 ### Step 6: Access the Application
 
 1. Open `http://your-server:8080` in your browser
-2. Log in with admin credentials
-3. Complete the 2FA setup
+2. The dashboard opens directly (no login)
 
 ---
 
@@ -161,8 +157,6 @@ docker push your-registry/k2so-watcher:latest
 Add environment variables:
 ```
 SERVER_PORT=8080
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=your-secure-password
 NETWORK_SCAN_RANGE=192.168.1.0/24
 SCANNER_TOOL=arp-scan
 SCHEDULER_ENABLED=true
@@ -218,14 +212,7 @@ services:
 
 ## Post-Deployment Configuration
 
-### 1. Change Default Password
-
-After first login:
-1. Go to **Admin** > **Users**
-2. Edit the admin user
-3. Change the password
-
-### 2. Configure Network Scan Range
+### 1. Configure Network Scan Range
 
 1. Go to **Admin** > **Settings**
 2. Update `network.scan.range` to match your network (e.g., `192.168.1.0/24`)
@@ -353,7 +340,7 @@ sudo ufw allow 8080/tcp
 
 ## Security Recommendations
 
-1. **Change default credentials** immediately after deployment
+1. **No authentication** - the app has no login; never expose it outside a trusted LAN
 2. **Use HTTPS** - Put a reverse proxy (Nginx, Traefik) in front with SSL
 3. **Restrict access** - Use firewall rules to limit access to trusted IPs
 4. **Regular backups** - Schedule regular backups of the database
@@ -395,6 +382,5 @@ server {
 | URL | Description |
 |-----|-------------|
 | `http://server:8080` | Application |
-| `http://server:8080/login` | Login page |
 | `http://server:8080/admin/settings` | Settings & Backup |
 | `http://server:9000` | Portainer (default) |

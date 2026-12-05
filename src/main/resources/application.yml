@@ -42,16 +42,11 @@ spring:
     mode: HTML
     encoding: UTF-8
 
-  security:
-    user:
-      name: admin
-      password: admin
 
 logging:
   level:
     root: INFO
     com.k2so.watcher: DEBUG
-    org.springframework.security: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
 
@@ -83,18 +78,3 @@ k2so:
     # Enable AI identification
     enabled: ${AI_ENABLED:false}
 
-  security:
-    # TOTP issuer name (shows in authenticator app)
-    totp-issuer: K2SO Watcher
-    # Session timeout in minutes
-    session-timeout: 30
-    # Max failed login attempts before lockout
-    max-login-attempts: 5
-    # Lockout duration in minutes
-    lockout-duration: 15
-
-  admin:
-    # Default admin username (created on first run)
-    default-username: ${ADMIN_USERNAME:admin}
-    # Default admin password (should be changed after first login)
-    default-password: ${ADMIN_PASSWORD:admin}

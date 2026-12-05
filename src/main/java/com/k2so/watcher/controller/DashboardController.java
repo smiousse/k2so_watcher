@@ -4,8 +4,6 @@ import com.k2so.watcher.model.Device;
 import com.k2so.watcher.model.NetworkScan;
 import com.k2so.watcher.service.DeviceService;
 import com.k2so.watcher.service.NetworkScannerService;
-import jakarta.servlet.http.HttpSession;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,18 +23,7 @@ public class DashboardController {
     }
 
     @GetMapping("/dashboard")
-    public String dashboard(Authentication authentication, HttpSession session, Model model) {
-        // Check if TOTP verification is pending
-        Boolean totpPending = (Boolean) session.getAttribute("TOTP_PENDING");
-        if (totpPending != null && totpPending) {
-            return "redirect:/totp-verify";
-        }
-
-        Boolean totpSetupRequired = (Boolean) session.getAttribute("TOTP_SETUP_REQUIRED");
-        if (totpSetupRequired != null && totpSetupRequired) {
-            return "redirect:/totp-setup";
-        }
-
+    public String dashboard(Model model) {
         // Dashboard stats
         long totalDevices = deviceService.countTotalDevices();
         long onlineDevices = deviceService.countOnlineDevices();
@@ -71,9 +58,6 @@ public class DashboardController {
 
         // Scan status
         model.addAttribute("scanInProgress", networkScannerService.isScanInProgress());
-
-        // User info
-        model.addAttribute("username", authentication.getName());
 
         return "dashboard";
     }

@@ -239,22 +239,6 @@ function showNotification(message, type = 'info') {
     }, 5000);
 }
 
-// TOTP code input auto-focus
-const totpInputs = document.querySelectorAll('.totp-input');
-totpInputs.forEach((input, index) => {
-    input.addEventListener('input', function() {
-        if (this.value.length >= this.maxLength && totpInputs[index + 1]) {
-            totpInputs[index + 1].focus();
-        }
-    });
-
-    input.addEventListener('keydown', function(e) {
-        if (e.key === 'Backspace' && this.value === '' && totpInputs[index - 1]) {
-            totpInputs[index - 1].focus();
-        }
-    });
-});
-
 // Device type icon mapping
 const deviceIcons = {
     'COMPUTER': 'desktop_windows',

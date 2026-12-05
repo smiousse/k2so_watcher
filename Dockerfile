@@ -62,7 +62,7 @@ EXPOSE 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8080/login || exit 1
+    CMD curl -f http://localhost:8080/dashboard || exit 1
 
 # Note: Running as root is required for arp-scan and nmap to work properly
 # In production, consider using capabilities instead

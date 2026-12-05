@@ -1,15 +1,12 @@
 package com.k2so.watcher.controller;
 
 import com.k2so.watcher.model.AppSettings;
-import com.k2so.watcher.model.User;
 import com.k2so.watcher.service.AppSettingsService;
 import com.k2so.watcher.service.BackupService;
 import com.k2so.watcher.service.SambaBackupService;
-import com.k2so.watcher.service.UserService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -23,91 +20,17 @@ import java.util.Map;
 
 @Controller
 @RequestMapping("/admin")
-@PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
-    private final UserService userService;
     private final AppSettingsService appSettingsService;
     private final BackupService backupService;
     private final SambaBackupService sambaBackupService;
 
-    public AdminController(UserService userService, AppSettingsService appSettingsService,
+    public AdminController(AppSettingsService appSettingsService,
                           BackupService backupService, SambaBackupService sambaBackupService) {
-        this.userService = userService;
         this.appSettingsService = appSettingsService;
         this.backupService = backupService;
         this.sambaBackupService = sambaBackupService;
-    }
-
-    @GetMapping("/users")
-    public String userManagement(Model model) {
-        List<User> users = userService.getAllUsers();
-        model.addAttribute("users", users);
-        return "admin/users";
-    }
-
-    @PostMapping("/users/create")
-    public String createUser(@RequestParam("username") String username,
-                            @RequestParam("password") String password,
-                            @RequestParam("role") String role,
-                            RedirectAttributes redirectAttributes) {
-        try {
-            userService.createUser(username, password, role);
-            redirectAttributes.addFlashAttribute("success", "User created successfully");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Error creating user: " + e.getMessage());
-        }
-        return "redirect:/admin/users";
-    }
-
-    @PostMapping("/users/{id}/update")
-    public String updateUser(@PathVariable Long id,
-                            @RequestParam("username") String username,
-                            @RequestParam("role") String role,
-                            @RequestParam(value = "enabled", defaultValue = "false") boolean enabled,
-                            RedirectAttributes redirectAttributes) {
-        try {
-            userService.updateUser(id, username, role, enabled);
-            redirectAttributes.addFlashAttribute("success", "User updated successfully");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Error updating user: " + e.getMessage());
-        }
-        return "redirect:/admin/users";
-    }
-
-    @PostMapping("/users/{id}/password")
-    public String changePassword(@PathVariable Long id,
-                                @RequestParam("newPassword") String newPassword,
-                                RedirectAttributes redirectAttributes) {
-        try {
-            userService.changePassword(id, newPassword);
-            redirectAttributes.addFlashAttribute("success", "Password changed successfully");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Error changing password: " + e.getMessage());
-        }
-        return "redirect:/admin/users";
-    }
-
-    @PostMapping("/users/{id}/reset-totp")
-    public String resetTotp(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            userService.disableTotp(id);
-            redirectAttributes.addFlashAttribute("success", "2FA reset successfully");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Error resetting 2FA: " + e.getMessage());
-        }
-        return "redirect:/admin/users";
-    }
-
-    @PostMapping("/users/{id}/delete")
-    public String deleteUser(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        try {
-            userService.deleteUser(id);
-            redirectAttributes.addFlashAttribute("success", "User deleted successfully");
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", "Error deleting user: " + e.getMessage());
-        }
-        return "redirect:/admin/users";
     }
 
     @GetMapping("/settings")
@@ -198,8 +121,8 @@ public class AdminController {
 
         try {
             backupService.restoreFromBackup(backupFile.getInputStream());
-            redirectAttributes.addFlashAttribute("success", "Database restored successfully. Please log in again.");
-            return "redirect:/logout";
+            redirectAttributes.addFlashAttribute("success", "Database restored successfully.");
+            return "redirect:/admin/settings";
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", "Error restoring backup: " + e.getMessage());
             return "redirect:/admin/settings";

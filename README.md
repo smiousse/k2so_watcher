@@ -7,9 +7,8 @@ A Java Spring Boot application that scans home networks to identify and track de
 - Network device discovery using ARP scan, nmap, or ping sweep
 - MAC vendor lookup for device identification
 - AI-powered device identification (OpenAI/Claude integration)
-- Two-factor authentication (TOTP) with QR code setup
 - Scheduled nightly scans with new device alerts
-- User management with role-based access (Admin/User)
+- No login required: designed for a trusted local network
 - Dark neon cyberpunk UI theme
 
 ## Prerequisites
@@ -42,11 +41,7 @@ docker logs -f k2so-watcher
 
 Open http://localhost:8080 in your browser.
 
-**Default Credentials:**
-- Username: `admin`
-- Password: `admin`
-
-On first login, you'll be prompted to set up two-factor authentication using an authenticator app (Google Authenticator, Authy, etc.).
+No login is required: the app opens directly on the dashboard.
 
 ### 3. Stop the Container
 
@@ -105,8 +100,6 @@ Configure via `docker-compose.yml` or system environment:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SERVER_PORT` | 8080 | HTTP server port |
-| `ADMIN_USERNAME` | admin | Default admin username |
-| `ADMIN_PASSWORD` | admin | Default admin password |
 | `NETWORK_SCAN_RANGE` | 192.168.1.0/24 | Network range to scan |
 | `SCANNER_TOOL` | arp-scan | Scan tool: `arp-scan`, `nmap`, or `ping` |
 | `SCAN_TIMEOUT` | 120 | Scan timeout in seconds |
@@ -145,12 +138,11 @@ sudo setcap cap_net_raw,cap_net_admin+eip $(which java)
 ```
 k2so_watcher/
 ├── src/main/java/com/k2so/watcher/
-│   ├── config/          # Security, Web, Scheduler configs
+│   ├── config/          # Web, Scheduler, Jetty configs
 │   ├── controller/      # Web and API controllers
 │   ├── model/           # JPA entities
 │   ├── repository/      # Data repositories
-│   ├── service/         # Business logic
-│   └── security/        # Authentication components
+│   └── service/         # Business logic
 ├── src/main/resources/
 │   ├── templates/       # Thymeleaf HTML templates
 │   ├── static/          # CSS, JavaScript
@@ -165,7 +157,7 @@ k2so_watcher/
 - **Docker**: Data is stored in the `k2so-data` volume at `/app/data/`
 - **Local**: Data is stored in `./data/` directory
 
-The H2 database file (`k2so_watcher.mv.db`) contains all application data including users, devices, and scan history.
+The H2 database file (`k2so_watcher.mv.db`) contains all application data including devices, and scan history.
 
 ## Backup & Restore
 
@@ -178,7 +170,6 @@ The application includes built-in backup and restore functionality accessible fr
 3. A ZIP file will be downloaded containing the complete database
 
 Backups include:
-- All users and credentials
 - Device inventory
 - Scan history
 - Application settings
@@ -190,7 +181,7 @@ Backups include:
 3. Select a previously downloaded backup ZIP file
 4. Confirm the restore operation
 
-**Warning**: Restoring a backup will replace ALL current data. You will be logged out after restore.
+**Warning**: Restoring a backup will replace ALL current data.
 
 ### Backup Storage
 
@@ -224,30 +215,7 @@ lsof -i :8080
 - Verify `NET_RAW` and `NET_ADMIN` capabilities are set
 - Check if `arp-scan` or `nmap` is installed in the container
 
-### Reset admin password
-Delete the database and restart:
-```bash
-# Docker
-docker compose down -v
-docker compose up -d
-
-# Local
-rm -rf ./data/k2so_watcher.*
-java -jar target/k2so-watcher-1.0.0.jar
-```
-
-### TOTP not working
-- Ensure your device time is synchronized
-- Try regenerating the QR code by resetting the database
-
 ## Security Notes
 
-- Change the default admin password after first login
-- The application uses BCrypt for password hashing
-- TOTP secrets are stored encrypted in the database
-- CSRF protection is enabled for all forms
-- Session timeout is configured for security
-
-## License
-
-This project is for personal/educational use.
+- The application has **no authentication**. Anyone who can reach the port has full access (scans, device edits, settings, backup restore, Samba credentials).
+- Run it only on a trusted local network. Do not expose it to the internet or port-forward it.
