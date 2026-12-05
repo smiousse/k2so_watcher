@@ -10,9 +10,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -92,10 +94,19 @@ public class ServiceIconCatalog {
             throw new IllegalArgumentException("The file content is not a valid " + extension.toUpperCase() + " image");
         }
         Files.createDirectories(customDir);
-        String name = uniqueName(baseName(original), extension);
-        Files.write(customDir.resolve(name), bytes);
-        log.info("Stored uploaded service icon {}", name);
-        return CUSTOM_PREFIX + name;
+        String base = baseName(original);
+        for (int i = 1; i < 1000; i++) {
+            String name = i == 1 ? base + "." + extension : base + "-" + i + "." + extension;
+            try {
+                // CREATE_NEW: two uploads with the same name can never overwrite each other
+                Files.write(customDir.resolve(name), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+                log.info("Stored uploaded service icon {}", name);
+                return CUSTOM_PREFIX + name;
+            } catch (FileAlreadyExistsException e) {
+                // try the next suffix
+            }
+        }
+        throw new IllegalArgumentException("Too many icons named " + base + ": rename the file and try again");
     }
 
     /** Resolves an uploaded icon by file name, refusing anything that could escape the icon folder. */
@@ -131,14 +142,6 @@ public class ServiceIconCatalog {
         }
     }
 
-    private String uniqueName(String base, String extension) {
-        String candidate = base + "." + extension;
-        for (int i = 2; Files.exists(customDir.resolve(candidate)); i++) {
-            candidate = base + "-" + i + "." + extension;
-        }
-        return candidate;
-    }
-
     private static String baseName(String original) {
         String name = Paths.get(original).getFileName().toString();
         int dot = name.lastIndexOf('.');
@@ -162,7 +165,7 @@ public class ServiceIconCatalog {
             case "ico" -> startsWith(b, 0, 0, 1, 0) || startsWith(b, 0x89, 'P', 'N', 'G');
             case "webp" -> startsWith(b, 'R', 'I', 'F', 'F') && b.length > 11
                     && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
-            case "svg" -> new String(b, 0, Math.min(b.length, 1024), StandardCharsets.UTF_8).contains("<svg");
+            case "svg" -> new String(b, StandardCharsets.UTF_8).contains("<svg");
             default -> false;
         };
     }

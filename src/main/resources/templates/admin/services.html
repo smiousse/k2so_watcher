@@ -184,7 +184,13 @@
             document.querySelectorAll('.icon-picker').forEach(select => {
                 select.appendChild(options.content.cloneNode(true));
                 const wanted = select.dataset.selected;
-                if (wanted && [...select.options].some(o => o.value === wanted)) select.value = wanted;
+                if (wanted && ![...select.options].some(o => o.value === wanted)) {
+                    // stored icon file is gone: keep the value so saving the row does not change it
+                    const missing = new Option('missing: ' + wanted.split('/').pop(), wanted);
+                    missing.dataset.url = '/icons/builtin/generic.svg';
+                    select.prepend(missing);
+                }
+                if (wanted) select.value = wanted;
                 const scope = select.closest('.svc-icon-cell, .svc-host-form');
                 const preview = scope && scope.querySelector('.svc-preview');
                 const sync = () => {

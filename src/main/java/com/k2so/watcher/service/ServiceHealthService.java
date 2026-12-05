@@ -66,6 +66,11 @@ public class ServiceHealthService {
                 fresh.values().stream().filter(ServiceStatus.DOWN::equals).count());
     }
 
+    /** Drops the last result, e.g. after a service's URL changed; it shows as unknown until the next check. */
+    public void forget(Long serviceId) {
+        statuses.remove(serviceId);
+    }
+
     public ServiceStatus statusOf(Long serviceId) {
         return statuses.getOrDefault(serviceId, ServiceStatus.UNKNOWN);
     }

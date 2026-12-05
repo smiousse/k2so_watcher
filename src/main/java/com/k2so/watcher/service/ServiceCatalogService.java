@@ -107,7 +107,11 @@ public class ServiceCatalogService {
     @Transactional
     public HostedService updateService(Long id, ServiceForm form) {
         HostedService service = findService(id);
+        String previousUrl = service.getUrl();
         applyService(service, form);
+        if (!service.getUrl().equals(previousUrl)) {
+            healthService.forget(id);
+        }
         return service;
     }
 

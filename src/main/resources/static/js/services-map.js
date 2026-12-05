@@ -144,8 +144,8 @@
         const twoRings = n > 12;
         const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
         return host.services.map((svc, i) => {
-            // A lone service points toward open space instead of straight out.
-            const angle = n === 1 ? outward * 0.3 : outward - spread / 2 + (spread * i) / (n - 1);
+            // A lone service bends toward the horizontal, where the stage has the most room.
+            const angle = n === 1 ? outward - 0.55 * Math.sin(outward) : outward - spread / 2 + (spread * i) / (n - 1);
             const radius = g.reach * (n === 1 ? 0.8 : twoRings && i % 2 ? 0.72 : 1);
             return {
                 x: clamp(hostPos.x + Math.cos(angle) * radius, 60, g.width - 60),
@@ -323,6 +323,9 @@
             node.classList.toggle('dim', q !== '' && !node.dataset.search.includes(q));
             if (node.classList.contains('svc-row')) node.hidden = q !== '' && !node.dataset.search.includes(q);
         });
+        this.stage.querySelectorAll('.svc-list > li').forEach(group => {
+            group.hidden = !group.querySelector('.svc-row:not([hidden])');
+        });
     };
 
     /* ---------- Nodes ---------- */
@@ -410,10 +413,11 @@
 
         const map = new ServicesMap(stage, data);
         const panel = document.getElementById('panel-services');
-        let lastWidth = 0;
+        let lastSize = '';
         const renderIfVisible = () => {
-            if (panel.hidden || stage.clientWidth === lastWidth) return;
-            lastWidth = stage.clientWidth;
+            const size = stage.clientWidth + 'x' + stage.clientHeight;
+            if (panel.hidden || size === lastSize) return;
+            lastSize = size;
             map.render();
         };
         renderIfVisible();

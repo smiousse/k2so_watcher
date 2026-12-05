@@ -11,6 +11,8 @@ import java.util.Locale;
  */
 public final class ServiceUrlValidator {
 
+    public static final int MAX_LENGTH = 500;
+
     private ServiceUrlValidator() {
     }
 
@@ -19,6 +21,9 @@ public final class ServiceUrlValidator {
             throw new IllegalArgumentException(label + " is required");
         }
         String url = value.trim();
+        if (url.length() > MAX_LENGTH) {
+            throw new IllegalArgumentException(label + " must be " + MAX_LENGTH + " characters or fewer");
+        }
         URI uri = parse(url, label);
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!scheme.equals("http") && !scheme.equals("https")) {

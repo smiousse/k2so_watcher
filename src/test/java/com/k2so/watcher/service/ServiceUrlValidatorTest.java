@@ -32,6 +32,14 @@ class ServiceUrlValidatorTest {
     }
 
     @Test
+    void rejectsUrlsLongerThanTheColumn() {
+        String url = "http://10.0.0.1/" + "a".repeat(500);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> ServiceUrlValidator.requireUrl(url, "Local URL"));
+        assertEquals("Local URL must be 500 characters or fewer", e.getMessage());
+    }
+
+    @Test
     void optionalUrlTreatsBlankAsAbsent() {
         assertNull(ServiceUrlValidator.optionalUrl("  ", "Public URL"));
         assertNull(ServiceUrlValidator.optionalUrl(null, "Public URL"));

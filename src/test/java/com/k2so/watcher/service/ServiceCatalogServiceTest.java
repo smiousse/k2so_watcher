@@ -193,6 +193,21 @@ class ServiceCatalogServiceTest {
     }
 
     @Test
+    void changingUrlForgetsLastStatus() {
+        ServiceHealthService health = org.mockito.Mockito.mock(ServiceHealthService.class);
+        ServiceCatalogService withMock = new ServiceCatalogService(hostRepository, serviceRepository,
+                new ServiceIconCatalog(icons.toString()), health);
+        ServiceHost h = host("A");
+        HostedService s = withMock.createService(h.getId(), form("One", "http://10.0.0.1:1", null));
+
+        withMock.updateService(s.getId(), form("One", "http://10.0.0.1:1", null));
+        org.mockito.Mockito.verify(health, org.mockito.Mockito.never()).forget(s.getId());
+
+        withMock.updateService(s.getId(), form("One", "http://10.0.0.1:2", null));
+        org.mockito.Mockito.verify(health).forget(s.getId());
+    }
+
+    @Test
     void unknownIdsGiveClearMessage() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> catalog.deleteHost(999L));
         assertEquals("Host 999 no longer exists", e.getMessage());

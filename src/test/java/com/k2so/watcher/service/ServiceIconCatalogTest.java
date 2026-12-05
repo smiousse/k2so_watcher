@@ -69,6 +69,13 @@ class ServiceIconCatalogTest {
     }
 
     @Test
+    void acceptsSvgWithLongProlog() throws Exception {
+        byte[] svg = ("<?xml version=\"1.0\"?><!-- " + "x".repeat(4000) + " --><svg xmlns=\"http://www.w3.org/2000/svg\"/>")
+                .getBytes(StandardCharsets.UTF_8);
+        assertEquals("custom/inkscape.svg", catalog.store(new MockMultipartFile("icon", "inkscape.svg", "image/svg+xml", svg)));
+    }
+
+    @Test
     void rejectsUnsupportedExtension() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> catalog.store(new MockMultipartFile("icon", "evil.html", "text/html", SVG)));

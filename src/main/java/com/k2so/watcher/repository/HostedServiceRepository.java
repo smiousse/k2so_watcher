@@ -10,6 +10,4 @@ import java.util.List;
 public interface HostedServiceRepository extends JpaRepository<HostedService, Long> {
 
     List<HostedService> findByEnabledTrue();
-
-    boolean existsByIconKey(String iconKey);
 }
