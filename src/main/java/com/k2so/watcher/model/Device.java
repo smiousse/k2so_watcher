@@ -77,6 +77,20 @@ public class Device {
     @Column(name = "is_pinned")
     private boolean pinned = false;
 
+    /** Map role; null means derived from the device type. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "network_role", columnDefinition = "VARCHAR(20)")
+    private DeviceRole role;
+
+    /** Device this one connects through (access point, switch, VM host); null means inferred. */
+    @Column(name = "parent_id")
+    private Long parentId;
+
+    /** How this device reaches its parent; null means inferred. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "link_type", columnDefinition = "VARCHAR(20)")
+    private LinkType linkType;
+
     @PrePersist
     protected void onCreate() {
         // keep a firstSeen carried over from a merged record
@@ -87,6 +101,37 @@ public class Device {
     }
 
     // Getters and Setters
+
+    /** The role to use: the one set on the device, else the one its type implies. */
+    public DeviceRole getRole() {
+        return role != null ? role : DeviceRole.defaultFor(deviceType);
+    }
+
+    /** The role set on the device, or null when it follows the device type. */
+    public DeviceRole getStoredRole() {
+        return role;
+    }
+
+    public void setRole(DeviceRole role) {
+        this.role = role;
+    }
+
+    public Long getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(Long parentId) {
+        this.parentId = parentId;
+    }
+
+    public LinkType getLinkType() {
+        return linkType;
+    }
+
+    public void setLinkType(LinkType linkType) {
+        this.linkType = linkType;
+    }
+
     public Long getId() {
         return id;
     }

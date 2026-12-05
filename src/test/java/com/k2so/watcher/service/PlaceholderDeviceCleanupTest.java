@@ -87,4 +87,19 @@ class PlaceholderDeviceCleanupTest {
         assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:00:12:34:56:78", "10.40.30.60", "Unknown"));
         assertFalse(PlaceholderDeviceCleanup.isPlaceholder("FE:00:12:34:56:78", "10.40.30.60", null));
     }
+
+    @Test
+    void releasesChildrenOfARemovedPlaceholder() {
+        Device junk = device("fe:00:48:23:b8:cf", "10.40.30.56", null);
+        Device child = device("30:E3:A4:59:A5:BA", "10.40.30.40", null);
+        child.setParentId(junk.getId());
+        em.persistAndFlush(child);
+        em.clear();
+
+        new PlaceholderDeviceCleanup(devices, scanResults).cleanup();
+        em.flush();
+        em.clear();
+
+        assertNull(devices.findByMacAddress("30:E3:A4:59:A5:BA").orElseThrow().getParentId());
+    }
 }

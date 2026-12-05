@@ -1,7 +1,8 @@
 package com.k2so.watcher.controller;
 
+import com.k2so.watcher.dto.NetworkMapView;
 import com.k2so.watcher.dto.ServiceMapView;
-import com.k2so.watcher.service.DeviceService;
+import com.k2so.watcher.service.NetworkMapService;
 import com.k2so.watcher.service.NetworkScannerService;
 import com.k2so.watcher.service.ServiceCatalogService;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class DashboardControllerTest {
     private MockMvc mvc;
 
     @MockBean
-    private DeviceService deviceService;
+    private NetworkMapService networkMapService;
     @MockBean
     private NetworkScannerService networkScannerService;
     @MockBean
@@ -39,13 +40,26 @@ class DashboardControllerTest {
         return new ServiceMapView(List.of(host), 1, 1);
     }
 
+    private static NetworkMapView network(String deviceName) {
+        NetworkMapView.Node node = new NetworkMapView.Node(7, deviceName, "10.40.30.57", "2A:7A:35:10:28:8B",
+                "Private (randomized MAC)", "UNKNOWN", "Unknown", "CLIENT", 2L, true, "WIRELESS", "LAN",
+                true, false, false, "2026-12-05T11:35");
+        return new NetworkMapView(List.of(node), List.of(new NetworkMapView.Vlan("LAN", 1, "10.40.30.0/25")),
+                null, new NetworkMapView.Summary(1, 1, 1));
+    }
+
+    @org.junit.jupiter.api.BeforeEach
+    void defaults() {
+        when(networkMapService.buildMap()).thenReturn(network("Mystery box"));
+    }
+
     @Test
     void rendersServicesMapDataAndDevicesTab() throws Exception {
         when(serviceCatalogService.buildMap()).thenReturn(map("Split Friend"));
 
         mvc.perform(get("/dashboard").header("Host", "10.40.30.250:8080"))
                 .andExpect(status().isOk())
-                .andExpect(model().attributeExists("serviceMapJson", "totalDevices", "onlineDeviceList"))
+                .andExpect(model().attributeExists("serviceMapJson", "networkMapJson"))
                 .andExpect(content().string(containsString("id=\"services-map\"")))
                 .andExpect(content().string(containsString("splitfriend.smiousse.net")))
                 .andExpect(content().string(containsString("id=\"panel-devices\"")))
@@ -69,5 +83,28 @@ class DashboardControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Add services")))
                 .andExpect(content().string(not(containsString("id=\"services-map\""))));
+    }
+
+    @Test
+    void devicesTabHoldsTheNetworkMapAndLayoutSwitch() throws Exception {
+        when(serviceCatalogService.buildMap()).thenReturn(map("Split Friend"));
+
+        mvc.perform(get("/dashboard").header("Host", "10.40.30.250:8080"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"devices-map\"")))
+                .andExpect(content().string(containsString("Mystery box")))
+                .andExpect(content().string(containsString("data-layout=\"constellation\"")))
+                .andExpect(content().string(containsString("data-layout=\"topology\"")))
+                .andExpect(content().string(not(containsString("Potential Intruders"))));
+    }
+
+    @Test
+    void networkMapJsonIsEscapedInsideTheAttribute() throws Exception {
+        when(serviceCatalogService.buildMap()).thenReturn(map("Split Friend"));
+        when(networkMapService.buildMap()).thenReturn(network("\"><img src=x onerror=alert(1)>"));
+
+        mvc.perform(get("/dashboard").header("Host", "10.40.30.250:8080"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("<img src=x onerror=alert(1)>"))));
     }
 }

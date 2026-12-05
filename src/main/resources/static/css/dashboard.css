@@ -18,12 +18,39 @@
 .dash-find input { width: 260px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; padding: .5rem 2rem .5rem .8rem; font: inherit; }
 .dash-find kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: .75rem var(--font-mono); color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 3px; padding: 0 5px; }
 .dash-switch button:focus-visible, .dash-find input:focus-visible { outline: 2px solid var(--magenta); outline-offset: 2px; }
-body.view-devices [data-services-only] { visibility: hidden; }
+body.view-devices [data-services-only], body:not(.view-devices) [data-devices-only] { display: none; }
+
+/* Constellation / Topology switch */
+.dash-layout { display: inline-flex; border: 1px solid var(--border-color); border-radius: 6px; padding: 3px; background: var(--bg-secondary); }
+.dash-layout button { display: inline-flex; align-items: center; gap: 6px; font: 600 .85rem var(--font-sans); color: var(--text-secondary); background: none; border: 0; padding: .38rem .8rem; border-radius: 4px; cursor: pointer; }
+.dash-layout svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dash-layout button:hover { color: var(--text-primary); }
+.dash-layout button[aria-pressed="true"] { color: var(--magenta); background: rgba(255, 0, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 0, 255, .5); }
+.dash-layout button:focus-visible, .dash-chip:focus-visible, .dash-unknown:focus-visible { outline: 2px solid var(--magenta); outline-offset: 2px; }
+
+/* Devices toolbar */
+.dash-tools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dash-tools .dash-find { margin-left: 0; }
+.dash-chips { display: contents; }
+.dash-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 6px; padding: .4rem .75rem; color: var(--text-secondary); cursor: pointer; font: .85rem var(--font-sans); }
+.dash-chip:hover { color: var(--text-primary); border-color: var(--cyan); }
+.dash-chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--nm-c, var(--cyan)); }
+.dash-chip[aria-pressed="false"] { opacity: .5; }
+.dash-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--nm-c); box-shadow: 0 0 6px var(--nm-c); }
+.dash-unknown { margin-left: .8rem; background: none; border: 0; padding: 0; color: var(--nm-unk, #ffe600); font: 600 .9rem var(--font-sans); cursor: pointer; }
+.dash-unknown[hidden] { display: none; }
+.dash-unknown::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; margin-right: 6px; animation: dash-blink 1.6s infinite; }
+@keyframes dash-blink { 50% { opacity: .25; } }
+
+/* Zoom layer of a constellation: scaled down when the drawing does not fit */
+.map-zoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .4, 1); }
+.svc-stage[data-layout="topology"] { height: auto; min-height: 0; padding-bottom: 20px; }
+.svc-stage[data-layout="topology"] .svc-zoom, .svc-stage[data-layout="topology"] .svc-legend { display: none; }
 
 .dash-empty { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--text-secondary); }
 
 /* ---- Services map ---- */
-.svc-stage { position: relative; height: calc(100vh - 175px); min-height: 640px; margin-top: 8px; }
+.svc-stage { position: relative; height: calc(100vh - 175px); min-height: 360px; margin-top: 8px; }
 .svc-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .svc-link { fill: none; stroke: rgba(0, 255, 255, .28); stroke-width: 1.5; stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: svc-draw .7s cubic-bezier(.6, 0, .2, 1) forwards; animation-delay: var(--d); }
 .svc-link.trunk { stroke: rgba(0, 255, 255, .5); stroke-width: 2; }
@@ -110,17 +137,16 @@ body.view-devices [data-services-only] { visibility: hidden; }
 .svc-row.down a.main { color: var(--red); }
 .svc-stage.as-list .svc-legend { bottom: 0; }
 
-/* ---- Devices tab ---- */
-.devices-head { display: flex; justify-content: flex-end; margin: 18px 0; }
 
 @media (max-width: 700px) {
     .dash, .page-dashboard .navbar-content { padding-left: 14px; padding-right: 14px; }
-    .dash-find { margin-left: 0; width: 100%; }
+    .dash-find, .dash-tools { margin-left: 0; width: 100%; }
+    .dash-layout span { display: none; }
     .dash-find input { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .svc-link, .svc-node { animation: none; opacity: 1; stroke-dashoffset: 0; transform: translate(-50%, -50%); }
     .svc-core .svc-disc::after { animation: none; }
-    .svc-disc, .svc-cap, .svc-ext { transition: none; }
+    .svc-disc, .svc-cap, .svc-ext, .map-zoom { transition: none; }
 }

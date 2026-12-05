@@ -2,15 +2,20 @@ package com.k2so.watcher.service;
 
 import com.k2so.watcher.model.Device;
 import com.k2so.watcher.model.DeviceServiceUrl;
+import com.k2so.watcher.model.DeviceRole;
 import com.k2so.watcher.model.DeviceType;
+import com.k2so.watcher.model.LinkType;
 import com.k2so.watcher.repository.DeviceRepository;
 import com.k2so.watcher.repository.DeviceServiceUrlRepository;
 import com.k2so.watcher.repository.ScanResultRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class DeviceService {
@@ -91,8 +96,61 @@ public class DeviceService {
 
     @Transactional
     public void deleteDevice(Long id) {
+        // children fall back to an inferred parent
+        deviceRepository.findByParentId(id).forEach(child -> child.setParentId(null));
         scanResultRepository.deleteByDeviceId(id);
         deviceRepository.deleteById(id);
+    }
+
+    /**
+     * Sets where a device sits on the network map. Each null means "automatic": the role
+     * follows the device type, the parent and link are inferred from the VLAN.
+     */
+    @Transactional
+    public Device updateTopology(Long id, DeviceRole role, Long parentId, LinkType linkType) {
+        Device device = deviceRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Device not found"));
+        if (parentId != null) {
+            DeviceRole effectiveRole = role != null ? role : DeviceRole.defaultFor(device.getDeviceType());
+            if (effectiveRole == DeviceRole.ROUTER) {
+                throw new IllegalArgumentException("The router is the root of the map: it has no parent");
+            }
+            if (parentId.equals(id)) {
+                throw new IllegalArgumentException("A device cannot be its own parent");
+            }
+            Device parent = deviceRepository.findById(parentId)
+                    .orElseThrow(() -> new IllegalArgumentException("Parent device not found"));
+            ensureNoCycle(id, parent);
+        }
+        device.setRole(role);
+        device.setParentId(parentId);
+        device.setLinkType(linkType);
+        return deviceRepository.save(device);
+    }
+
+    private void ensureNoCycle(Long id, Device parent) {
+        Set<Long> visited = new HashSet<>();
+        Device current = parent;
+        while (current != null && current.getParentId() != null && visited.add(current.getId())) {
+            if (current.getParentId().equals(id)) {
+                throw new IllegalArgumentException("That parent already connects through this device");
+            }
+            current = deviceRepository.findById(current.getParentId()).orElse(null);
+        }
+    }
+
+    /**
+     * Devices another device can connect through: network gear and servers, network gear
+     * first, plus its current parent whatever it is (so saving the form keeps it).
+     */
+    public List<Device> getParentCandidates(Long id) {
+        Long current = deviceRepository.findById(id).map(Device::getParentId).orElse(null);
+        return deviceRepository.findAll().stream()
+                .filter(d -> !d.getId().equals(id))
+                .filter(d -> d.getRole() != DeviceRole.CLIENT || d.getId().equals(current))
+                .sorted(Comparator.comparing((Device d) -> d.getRole().ordinal())
+                        .thenComparing(Device::getDisplayName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     @Transactional

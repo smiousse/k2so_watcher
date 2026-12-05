@@ -4,6 +4,8 @@
 <body class="page-dashboard">
     <nav th:replace="~{layout/main :: navbar}"></nav>
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <link rel="stylesheet" th:href="@{/css/topology.css}">
+    <link rel="stylesheet" th:href="@{/css/devices-map.css}">
 
     <main class="dash page-content" id="dashboard">
         <div class="dash-bar">
@@ -13,6 +15,17 @@
                 <button type="button" role="tab" id="tab-devices" aria-controls="panel-devices"
                         data-view="devices">Devices</button>
             </div>
+            <div class="dash-layout" role="group" aria-label="Layout">
+                <button type="button" data-layout="constellation" aria-pressed="true" title="Constellation">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="12" cy="21" r="2"/><path d="M10 10.5 5.5 7.2M14 10.5l4.5-3.3M12 15v4"/></svg>
+                    <span>Constellation</span>
+                </button>
+                <button type="button" data-layout="topology" aria-pressed="false" title="Topology">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="9" width="5" height="6" rx="1"/><rect x="16" y="3" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M7 12h4M11 5.5V18.5M11 5.5h5M11 18.5h5"/></svg>
+                    <span>Topology</span>
+                </button>
+            </div>
+
             <p class="dash-meta" data-services-only>
                 <b th:text="${serviceMap.serviceCount}">0</b> services on
                 <b th:text="${#lists.size(serviceMap.hosts)}">0</b> hosts<th:block th:if="${serviceMap.publicCount > 0}">,
@@ -23,6 +36,24 @@
                 <input type="search" id="service-find" placeholder="Find a service" autocomplete="off">
                 <kbd aria-hidden="true">/</kbd>
             </label>
+
+            <p class="dash-meta" data-devices-only>
+                <span id="devices-meta"><b th:text="${networkMap.summary.online}">0</b> of
+                    <b th:text="${networkMap.summary.total}">0</b> devices online</span>
+                <button type="button" class="dash-unknown" id="devices-unknown"
+                        th:hidden="${networkMap.summary.unknownOnline == 0}"
+                        th:text="${networkMap.summary.unknownOnline} + ' unknown online'">0 unknown online</button>
+            </p>
+            <div class="dash-tools" data-devices-only>
+                <div class="dash-chips" id="devices-vlans" aria-label="VLANs"></div>
+                <button type="button" class="dash-chip" id="devices-offline" aria-pressed="true">Offline</button>
+                <button type="button" class="dash-chip" id="devices-expand">Expand all</button>
+                <label class="dash-find">
+                    <span class="visually-hidden">Find a device</span>
+                    <input type="search" id="device-find" placeholder="Find a device" autocomplete="off">
+                    <kbd aria-hidden="true">/</kbd>
+                </label>
+            </div>
         </div>
 
         <section id="panel-services" role="tabpanel" aria-labelledby="tab-services" class="dash-panel">
@@ -32,7 +63,7 @@
             </div>
             <div th:unless="${#lists.isEmpty(serviceMap.hosts)}" class="svc-stage" id="services-map"
                  th:attr="data-map=${serviceMapJson}">
-                <svg class="svc-links" aria-hidden="true"></svg>
+                <div class="svc-zoom map-zoom"><svg class="svc-links" aria-hidden="true"></svg></div>
                 <ul class="svc-legend" aria-label="Legend">
                     <li><i class="lg-docker"></i>Docker host</li>
                     <li><i class="lg-proxmox"></i>Proxmox</li>
@@ -44,180 +75,35 @@
             </div>
         </section>
 
-        <section id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" class="dash-panel container" hidden>
-            <div class="devices-head">
+        <section id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" class="dash-panel" hidden>
+            <div th:if="${#lists.isEmpty(networkMap.nodes)}" class="dash-empty">
+                <p>No devices yet. Run a scan to discover the network.</p>
                 <form th:action="@{/scan/start}" method="post">
-                    <button type="submit" class="btn btn-primary" id="start-scan-btn"
-                            th:disabled="${scanInProgress}">
-                        <span th:if="${scanInProgress}" class="scan-spinner"></span>
-                        <span th:text="${scanInProgress} ? 'Scanning...' : 'Start Scan'">Start Scan</span>
-                    </button>
+                    <button type="submit" class="btn btn-primary" th:disabled="${scanInProgress}">Start Scan</button>
                 </form>
             </div>
-            <div id="scan-status" th:if="${scanInProgress}">
-                <div class="scan-animation">
-                    <div class="scan-spinner"></div>
-                    <span class="scan-text">Network scan in progress...</span>
-                </div>
-            </div>
-
-            <!-- Stats Grid -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-value" id="total-devices" th:text="${totalDevices}">0</div>
-                    <div class="stat-label">Total Devices</div>
-                </div>
-                <div class="stat-card online">
-                    <div class="stat-value" id="online-devices" th:text="${onlineDevices}">0</div>
-                    <div class="stat-label">Online Now</div>
-                </div>
-                <div class="stat-card" th:classappend="${unknownDevices > 0} ? 'warning' : ''">
-                    <div class="stat-value" id="unknown-devices" th:text="${unknownDevices}">0</div>
-                    <div class="stat-label">Unknown Devices</div>
-                </div>
-            </div>
-
-            <!-- Pinned Devices / Quick Access -->
-            <div class="card" th:if="${pinnedDevices != null and !pinnedDevices.isEmpty()}">
-                <div class="card-header">
-                    <h3 class="card-title">Quick Access</h3>
-                </div>
-                <div class="pinned-devices-grid">
-                    <div th:each="device : ${pinnedDevices}" class="pinned-device-card">
-                        <div class="pinned-device-icon">
-                            <span th:text="${device.deviceType.icon}">device</span>
-                        </div>
-                        <div class="pinned-device-info">
-                            <div class="pinned-device-name" th:text="${device.displayName}">Device Name</div>
-                            <div class="pinned-device-ip" th:text="${device.ipAddress}">192.168.1.1</div>
-                            <span th:if="${device.online}" class="badge badge-online" style="font-size: 0.7rem;">Online</span>
-                            <span th:unless="${device.online}" class="badge badge-offline" style="font-size: 0.7rem;">Offline</span>
-                            <!-- Services list -->
-                            <ul th:if="${!device.serviceUrls.isEmpty()}" class="pinned-device-services" style="list-style: none; padding: 0; margin: 0.5rem 0 0 0; font-size: 0.85rem;">
-                                <li th:each="svc : ${device.serviceUrls}" style="margin: 0.2rem 0;">
-                                    <a th:href="${svc.fullUrl}" target="_blank" th:text="${svc.alias}"
-                                       th:title="${svc.url}" style="color: var(--cyan); text-decoration: none;">Service</a>
-                                </li>
-                            </ul>
-                            <!-- Fallback to legacy serviceUrl if no serviceUrls defined -->
-                            <div th:if="${device.fullServiceUrl != null and device.serviceUrls.isEmpty()}" style="margin-top: 0.5rem;">
-                                <a th:href="${device.fullServiceUrl}" target="_blank"
-                                   style="color: var(--cyan); text-decoration: none; font-size: 0.85rem;">Open Service</a>
-                            </div>
-                        </div>
-                        <div class="pinned-device-actions">
-                            <a th:href="@{/devices/{id}(id=${device.id})}" class="btn btn-secondary btn-sm">Details</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Last Scan Info -->
-            <div class="card" th:if="${lastScan}">
-                <div class="card-header">
-                    <h3 class="card-title">Last Scan</h3>
-                    <span class="badge" th:classappend="${lastScan.status == 'COMPLETED'} ? 'badge-online' : 'badge-warning'"
-                          th:text="${lastScan.status}">Status</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <div>
-                        <span class="text-muted">Started:</span>
-                        <span th:text="${#temporals.format(lastScan.startedAt, 'yyyy-MM-dd HH:mm')}">Time</span>
-                    </div>
-                    <div>
-                        <span class="text-muted">Devices Found:</span>
-                        <span th:text="${lastScan.devicesFound}">0</span>
-                    </div>
-                    <div>
-                        <span class="text-muted">New Devices:</span>
-                        <span th:text="${lastScan.newDevices}" th:classappend="${lastScan.newDevices > 0} ? 'text-orange' : ''">0</span>
-                    </div>
-                    <div th:if="${lastScan.completedAt}">
-                        <span class="text-muted">Duration:</span>
-                        <span th:text="${lastScan.durationSeconds} + 's'">0s</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="device-grid">
-                <!-- Unknown Devices Alert -->
-                <div class="card" th:if="${not #lists.isEmpty(unknownDeviceList)}">
-                    <div class="card-header">
-                        <h3 class="card-title text-orange">Potential Intruders</h3>
-                        <a th:href="@{/devices(filter='unknown')}" class="btn btn-secondary btn-sm">View All</a>
-                    </div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Device</th>
-                                    <th>MAC Address</th>
-                                    <th>IP Address</th>
-                                    <th>First Seen</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="device : ${unknownDeviceList}" th:if="${#lists.size(unknownDeviceList) <= 5 or deviceStat.index < 5}">
-                                    <td>
-                                        <span th:text="${device.displayName}">Unknown</span>
-                                        <span class="badge badge-unknown" th:if="${device.vendor != 'Unknown'}" th:text="${device.vendor}">Vendor</span>
-                                    </td>
-                                    <td th:text="${device.macAddress}">00:00:00:00:00:00</td>
-                                    <td th:text="${device.ipAddress}">192.168.1.1</td>
-                                    <td th:text="${#temporals.format(device.firstSeen, 'MM-dd HH:mm')}">Date</td>
-                                    <td>
-                                        <form th:action="@{/devices/{id}/mark-known(id=${device.id})}" method="post" style="display: inline;">
-                                            <button type="submit" class="btn btn-success btn-sm">Mark Known</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Online Devices -->
-                <div class="card">
-                    <div class="card-header">
-                        <h3 class="card-title">Online Devices</h3>
-                        <a th:href="@{/devices(filter='online')}" class="btn btn-secondary btn-sm">View All</a>
-                    </div>
-                    <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Device</th>
-                                    <th>Type</th>
-                                    <th>IP Address</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="device, deviceStat : ${onlineDeviceList}" th:if="${deviceStat.index < 10}">
-                                    <td>
-                                        <a th:href="@{/devices/{id}(id=${device.id})}" th:text="${device.displayName}">Device</a>
-                                    </td>
-                                    <td th:text="${device.deviceType.displayName}">Unknown</td>
-                                    <td th:text="${device.ipAddress}">192.168.1.1</td>
-                                    <td>
-                                        <span class="badge badge-online">Online</span>
-                                        <span class="badge badge-trusted" th:if="${device.trusted}">Trusted</span>
-                                    </td>
-                                </tr>
-                                <tr th:if="${#lists.isEmpty(onlineDeviceList)}">
-                                    <td colspan="4" class="text-center text-muted">No devices online</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+            <div th:unless="${#lists.isEmpty(networkMap.nodes)}" class="nm-stage" id="devices-map"
+                 th:attr="data-map=${networkMapJson}">
+                <ul class="nm-legend" aria-label="Legend">
+                    <li><i class="lg-line"></i>wired</li>
+                    <li><i class="lg-line dotted"></i>Wi-Fi</li>
+                    <li><i class="lg-dot vlan-0"></i><i class="lg-dot vlan-1"></i>colour = VLAN</li>
+                    <li><i class="lg-dot lg-unknown"></i>unknown device</li>
+                    <li><i class="lg-dot lg-off"></i>offline</li>
+                    <li><i class="lg-dot lg-cluster"></i>group: click to open</li>
+                    <li class="nm-legend-links"><a th:href="@{/devices}">Device list</a></li>
+                </ul>
             </div>
         </section>
     </main>
 
     <footer th:replace="~{layout/main :: footer}"></footer>
     <script th:src="@{/js/app.js}"></script>
+    <script th:src="@{/js/map-kit.js}"></script>
     <script th:src="@{/js/services-map.js}"></script>
+    <script th:src="@{/js/services-topology.js}"></script>
+    <script th:src="@{/js/devices-map.js}"></script>
+    <script th:src="@{/js/devices-orbit.js}"></script>
+    <script th:src="@{/js/devices-topology.js}"></script>
 </body>
 </html>

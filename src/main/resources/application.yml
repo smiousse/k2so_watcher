@@ -35,6 +35,15 @@ spring:
       settings:
         web-allow-others: false
 
+  # Content-hashed URLs for /css and /js (Thymeleaf @{...} links): a deploy never serves stale scripts
+  web:
+    resources:
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /**
+
   thymeleaf:
     cache: false
     prefix: classpath:/templates/
@@ -59,6 +68,10 @@ k2so:
     # Networks to scan, comma separated CIDRs. Scan each VLAN separately: the one this
     # host sits on gets MACs from the scan, routed ones get them from the router (SNMP).
     scan-range: ${NETWORK_SCAN_RANGE:10.40.30.128/25,10.40.30.0/25}
+    # VLANs for the network map, comma separated name:id:cidr. A device's VLAN comes from its IP.
+    vlans: ${NETWORK_VLANS:LAN:1:10.40.30.0/25,IoT:50:10.40.30.128/25}
+    # Vendor lookup falls back to nmap's prefix list (installed with nmap in the image)
+    mac-prefixes-file: ${MAC_PREFIXES_FILE:/usr/share/nmap/nmap-mac-prefixes}
     # Scanner tool preference: arp-scan, nmap, ping
     scanner-tool: ${SCANNER_TOOL:arp-scan}
     # Scan timeout in seconds
@@ -69,6 +82,11 @@ k2so:
       host: ${SNMP_HOST:10.40.30.1}
       community: ${SNMP_COMMUNITY:}
       timeout-ms: ${SNMP_TIMEOUT_MS:2000}
+
+  # Hand-made inventory (names, types, parents by MAC), imported once at the first start
+  # where the file exists. Clear the inventory.imported-at setting to import it again.
+  inventory:
+    path: ${INVENTORY_PATH:./data/network_inventory.json}
 
   scheduler:
     # Enable scheduled scans

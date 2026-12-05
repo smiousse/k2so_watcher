@@ -48,6 +48,8 @@ public class PlaceholderDeviceCleanup implements ApplicationRunner {
                 .filter(d -> !hasUserData(d))
                 .toList();
         for (Device device : junk) {
+            // children fall back to an inferred parent on the map
+            deviceRepository.findByParentId(device.getId()).forEach(child -> child.setParentId(null));
             scanResultRepository.deleteByDeviceId(device.getId());
             deviceRepository.delete(device);
         }
@@ -76,6 +78,7 @@ public class PlaceholderDeviceCleanup implements ApplicationRunner {
     static boolean hasUserData(Device d) {
         return (d.getCustomName() != null && !d.getCustomName().isBlank())
                 || d.isTrusted() || d.isKnown() || d.isPinned()
+                || d.getParentId() != null || d.getStoredRole() != null
                 || (d.getNotes() != null && !d.getNotes().isBlank())
                 || (d.getServiceUrl() != null && !d.getServiceUrl().isBlank())
                 || !d.getServiceUrls().isEmpty();

@@ -935,3 +935,9 @@ textarea.form-control {
 .scan-log-container::-webkit-scrollbar-thumb:hover {
     background: var(--cyan-dim);
 }
+
+/* Devices page overview (scan button, stats, quick access) */
+.devices-head { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0; }
+.devices-overview { margin-bottom: 28px; }
+.topology-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 18px; align-items: end; }
+.topology-form .btn { margin-bottom: 1rem; justify-self: start; }

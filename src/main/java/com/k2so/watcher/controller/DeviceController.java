@@ -2,10 +2,13 @@ package com.k2so.watcher.controller;
 
 import com.k2so.watcher.dto.DeviceAnalysisResult;
 import com.k2so.watcher.model.Device;
+import com.k2so.watcher.model.DeviceRole;
 import com.k2so.watcher.model.DeviceType;
+import com.k2so.watcher.model.LinkType;
 import com.k2so.watcher.service.AIIdentificationService;
 import com.k2so.watcher.service.DeviceService;
 import com.k2so.watcher.service.LangChain4jService;
+import com.k2so.watcher.service.NetworkMapService;
 import com.k2so.watcher.service.NetworkScannerService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,15 +25,18 @@ public class DeviceController {
     private final AIIdentificationService aiIdentificationService;
     private final NetworkScannerService networkScannerService;
     private final LangChain4jService langChain4jService;
+    private final NetworkMapService networkMapService;
 
     public DeviceController(DeviceService deviceService,
                            AIIdentificationService aiIdentificationService,
                            NetworkScannerService networkScannerService,
-                           LangChain4jService langChain4jService) {
+                           LangChain4jService langChain4jService,
+                           NetworkMapService networkMapService) {
         this.deviceService = deviceService;
         this.aiIdentificationService = aiIdentificationService;
         this.networkScannerService = networkScannerService;
         this.langChain4jService = langChain4jService;
+        this.networkMapService = networkMapService;
     }
 
     @GetMapping
@@ -53,8 +59,20 @@ public class DeviceController {
 
         model.addAttribute("devices", devices);
         model.addAttribute("deviceTypes", DeviceType.values());
+        addOverview(model);
 
         return "devices";
+    }
+
+    /** Stats, scan button, quick access and intruders (the dashboard Devices tab before the map). */
+    private void addOverview(Model model) {
+        model.addAttribute("totalDevices", deviceService.countTotalDevices());
+        model.addAttribute("onlineDevices", deviceService.countOnlineDevices());
+        model.addAttribute("unknownDevices", deviceService.countUnknownDevices());
+        model.addAttribute("unknownDeviceList", deviceService.getUnknownDevices());
+        model.addAttribute("pinnedDevices", deviceService.getPinnedDevices());
+        networkScannerService.getLatestScan().ifPresent(scan -> model.addAttribute("lastScan", scan));
+        model.addAttribute("scanInProgress", networkScannerService.isScanInProgress());
     }
 
     @GetMapping("/{id}")
@@ -66,8 +84,35 @@ public class DeviceController {
         model.addAttribute("deviceTypes", DeviceType.values());
         model.addAttribute("aiEnabled", aiIdentificationService.isEnabled());
         model.addAttribute("langChain4jConfigured", langChain4jService.isConfigured());
+        model.addAttribute("parentCandidates", deviceService.getParentCandidates(id));
+        model.addAttribute("autoParentName", networkMapService.autoParentName(id).orElse("none"));
+        model.addAttribute("roles", DeviceRole.values());
+        model.addAttribute("typeRole", DeviceRole.defaultFor(device.getDeviceType()));
+        model.addAttribute("linkTypes", LinkType.values());
 
         return "device-detail";
+    }
+
+    /** Network map placement; empty fields mean automatic. */
+    @PostMapping("/{id}/topology")
+    public String updateTopology(@PathVariable Long id,
+                                 @RequestParam(value = "role", required = false) String role,
+                                 @RequestParam(value = "parentId", required = false) String parentId,
+                                 @RequestParam(value = "linkType", required = false) String linkType,
+                                 RedirectAttributes redirectAttributes) {
+        try {
+            deviceService.updateTopology(id, blankOr(role, DeviceRole::valueOf), blankOr(parentId, Long::valueOf),
+                    blankOr(linkType, LinkType::valueOf));
+            redirectAttributes.addFlashAttribute("success", "Network map placement updated");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/devices/" + id;
+    }
+
+    /** Null for a blank form field, else the parsed value (IllegalArgumentException if invalid). */
+    private static <T> T blankOr(String value, java.util.function.Function<String, T> parse) {
+        return value == null || value.isBlank() ? null : parse.apply(value.trim());
     }
 
     @PostMapping("/{id}/update")

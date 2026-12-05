@@ -11,7 +11,6 @@
 (function () {
     'use strict';
 
-    const SVG_NS = 'http://www.w3.org/2000/svg';
     const LIST_BREAKPOINT = 900;
     const STATUS_POLL_MS = 30000;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,7 +30,7 @@
                 if (selected && focus) tab.focus();
             });
             document.body.classList.toggle('view-devices', view === 'devices');
-            if (view === 'services') document.dispatchEvent(new Event('services:shown'));
+            document.dispatchEvent(new CustomEvent('view:shown', {detail: view}));
         }
 
         tabs.forEach((tab, i) => {
@@ -51,18 +50,7 @@
 
     /* ---------- Small DOM helpers ---------- */
 
-    function el(tag, className, text) {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text != null) node.textContent = text;
-        return node;
-    }
-
-    function svgEl(tag, attrs) {
-        const node = document.createElementNS(SVG_NS, tag);
-        Object.entries(attrs || {}).forEach(([k, v]) => node.setAttribute(k, v));
-        return node;
-    }
+    const {el, svgEl} = window.K2Map;
 
     function icon(url) {
         const img = new Image();
@@ -126,8 +114,9 @@
     }
 
     function geometry(stage, hosts) {
-        const width = stage.clientWidth;
-        const height = stage.clientHeight - 40;
+        // at least 1200 x 640, then zoomed out to fit: small screens get a smaller map, not a squashed one
+        const width = Math.max(stage.clientWidth, 1200);
+        const height = Math.max(stage.clientHeight - 40, 640);
         const leftHeavy = hosts.length > 1 && hosts.length <= 6;
         return {
             width, height,
@@ -142,15 +131,12 @@
         const n = host.services.length;
         const spread = Math.min(Math.PI * 1.2, n * 0.45);
         const twoRings = n > 12;
-        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        // no clamping to the stage: the whole drawing is zoomed out to fit instead
         return host.services.map((svc, i) => {
             // A lone service bends toward the horizontal, where the stage has the most room.
             const angle = n === 1 ? outward - 0.55 * Math.sin(outward) : outward - spread / 2 + (spread * i) / (n - 1);
             const radius = g.reach * (n === 1 ? 0.8 : twoRings && i % 2 ? 0.72 : 1);
-            return {
-                x: clamp(hostPos.x + Math.cos(angle) * radius, 60, g.width - 60),
-                y: clamp(hostPos.y + Math.sin(angle) * radius, 50, g.height - 50),
-            };
+            return {x: hostPos.x + Math.cos(angle) * radius, y: hostPos.y + Math.sin(angle) * radius};
         });
     }
 
@@ -164,6 +150,7 @@
     function ServicesMap(stage, data) {
         this.stage = stage;
         this.data = data;
+        this.layer = stage.querySelector('.svc-zoom');
         this.svg = stage.querySelector('.svc-links');
         this.nodes = [];
         this.links = [];
@@ -174,11 +161,17 @@
 
     ServicesMap.prototype.render = function () {
         this.clear();
-        if (this.stage.clientWidth < LIST_BREAKPOINT) {
+        const layout = window.K2Map.storedLayout('services');
+        this.stage.dataset.layout = layout;
+        this.stage.classList.remove('as-list');
+        window.K2Map.sizeStage(this.stage, layout !== 'topology' && this.stage.clientWidth >= LIST_BREAKPOINT);
+        if (layout === 'topology') {
+            window.K2Services.renderTopology(this);
+        } else if (this.stage.clientWidth < LIST_BREAKPOINT) {
             this.renderList();
         } else {
-            this.stage.classList.remove('as-list');
             this.renderMap();
+            this.fit();
         }
         this.applyStatuses();
         this.applyFilter();
@@ -190,15 +183,23 @@
         this.links = [];
         this.serviceNodes.clear();
         while (this.svg.firstChild) this.svg.firstChild.remove();
-        const list = this.stage.querySelector('.svc-list');
-        if (list) list.remove();
+        this.stage.querySelectorAll('.svc-list, .topo').forEach(n => n.remove());
+        if (this.onTopologyClear) this.onTopologyClear();
+        this.layer.style.transform = '';
+    };
+
+    /** Zooms the constellation out when it does not fit the stage (legend kept clear). */
+    ServicesMap.prototype.fit = function () {
+        const anchors = this.nodes.map(n => [n, parseFloat(n.style.left), parseFloat(n.style.top)]);
+        const legend = this.stage.querySelector('.svc-legend');
+        window.K2Map.fitToStage(this.stage, this.layer, anchors, legend ? legend.offsetHeight + 12 : 0);
     };
 
     ServicesMap.prototype.place = function (node, pos, delay) {
         node.style.left = pos.x + 'px';
         node.style.top = pos.y + 'px';
         node.style.setProperty('--d', delay + 's');
-        this.stage.appendChild(node);
+        this.layer.appendChild(node);
         this.nodes.push(node);
     };
 
@@ -398,8 +399,11 @@
         });
     }
 
+    window.K2Services = {icon, globe, externalLink, publicBadge, shortUrl, searchText};
+
     function init() {
         initTabs();
+        window.K2Map.initLayoutSwitch();
         const stage = document.getElementById('services-map');
         if (!stage) return;
 
@@ -414,18 +418,19 @@
         const map = new ServicesMap(stage, data);
         const panel = document.getElementById('panel-services');
         let lastSize = '';
-        const renderIfVisible = () => {
-            const size = stage.clientWidth + 'x' + stage.clientHeight;
-            if (panel.hidden || size === lastSize) return;
+        const renderIfVisible = force => {
+            const size = stage.clientWidth + 'x' + window.innerHeight;
+            if (panel.hidden || (!force && size === lastSize)) return;
             lastSize = size;
             map.render();
         };
-        renderIfVisible();
-        document.addEventListener('services:shown', renderIfVisible);
+        renderIfVisible(true);
+        document.addEventListener('view:shown', e => { if (e.detail === 'services') renderIfVisible(false); });
+        document.addEventListener('layout:change', e => { if (e.detail.view === 'services') renderIfVisible(true); });
         let resizeTimer;
         window.addEventListener('resize', () => {
             clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(renderIfVisible, 150);
+            resizeTimer = setTimeout(() => renderIfVisible(false), 150);
         });
 
         initFind(map);

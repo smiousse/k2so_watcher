@@ -1,0 +1,113 @@
+/* Topology layout shared by the services and devices maps: cards, lanes, chips, traces */
+
+.topo { position: relative; display: grid; grid-template-columns: minmax(150px, 180px) minmax(170px, 210px) minmax(0, 1fr); gap: 0 50px; align-items: center; padding: 18px 0 10px; }
+.topo-services { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); }
+.topo-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.topo-col { display: flex; flex-direction: column; gap: 60px; z-index: 1; }
+
+/* cards: entry points, router, hubs */
+.topo-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: var(--text-primary);
+    background: linear-gradient(180deg, var(--surface-hover), var(--bg-secondary)); border: 1.5px solid var(--nm-c, var(--cyan)); box-shadow: 0 0 16px rgba(var(--nm-rgb, 0, 255, 255), .22); }
+a.topo-card:hover, a.topo-card:focus-visible { border-color: var(--magenta); box-shadow: var(--glow-magenta); color: var(--text-primary); text-shadow: none; outline: none; }
+.topo-card > .mk-icon, .topo-card > img { flex: none; width: 30px; height: 30px; color: var(--nm-c, var(--cyan)); object-fit: contain; }
+.topo-card .t { min-width: 0; }
+.topo-card b { display: block; font-size: .92rem; overflow-wrap: anywhere; }
+.topo-card small { display: block; font: .74rem var(--font-mono); color: var(--text-secondary); }
+.topo-card .st { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+.topo-card.off .st { background: var(--red); box-shadow: none; }
+.topo-card.wan { --nm-c: #fff; --nm-rgb: 255, 255, 255; }
+.topo-card.vpn { --nm-c: var(--green); --nm-rgb: 0, 255, 65; flex-wrap: wrap; }
+.topo-card.vpn .peers { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.topo-card.vpn .peers span { font: .7rem var(--font-mono); color: var(--green); border: 1px dashed rgba(0, 255, 65, .5); border-radius: 4px; padding: 1px 5px; }
+.topo-card.router { flex-direction: column; text-align: center; padding: 22px 14px; border: 2px solid transparent;
+    background: linear-gradient(180deg, var(--surface-hover), var(--bg-primary)) padding-box, linear-gradient(180deg, #00ffff, #b36bff) border-box;
+    box-shadow: 0 -10px 30px rgba(0, 255, 255, .2), 0 10px 30px rgba(179, 107, 255, .25); }
+.topo-card.router > .mk-icon { width: 54px; height: 54px; color: #fff; filter: drop-shadow(0 0 6px var(--cyan)); }
+.topo-card.router b { font: 700 1.1rem var(--font-mono); color: var(--cyan); text-shadow: var(--glow-cyan); }
+.topo-card.k2so strong { font: 700 1.7rem var(--font-mono); color: var(--cyan); text-shadow: var(--glow-cyan); }
+.topo-card.k2so strong span { color: var(--magenta); }
+.topo-card.direct { border-style: dashed; }
+
+/* lanes (one per VLAN) and branches (one per hub) */
+.topo-lanes { display: flex; flex-direction: column; gap: 20px; z-index: 1; min-width: 0; }
+.topo-lane { border-radius: 14px; padding: 12px 16px 14px; background: linear-gradient(90deg, rgba(var(--nm-rgb, 0, 255, 255), .07), rgba(var(--nm-rgb, 0, 255, 255), .015) 70%); border: 1px solid rgba(var(--nm-rgb, 0, 255, 255), .25); transition: opacity .2s; }
+.topo-lane > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 10px; font: 600 .78rem var(--font-mono); letter-spacing: .08em; color: var(--nm-c, var(--cyan)); text-transform: uppercase; }
+.topo-lane > header span { color: var(--text-secondary); letter-spacing: 0; text-transform: none; font-weight: 400; }
+.topo-lane.dim { opacity: .2; }
+.topo-branch { display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); gap: 0 40px; align-items: center; padding: 8px 0; }
+.topo-branch + .topo-branch { border-top: 1px dashed rgba(var(--nm-rgb, 0, 255, 255), .18); }
+.topo-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.topo-sub > .topo-branch { grid-template-columns: minmax(140px, 170px) minmax(0, 1fr); padding: 6px 0; }
+.topo-sub > .topo-branch + .topo-branch { border-top: 0; }
+
+/* chips */
+.topo-bay { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.topo-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; width: 190px; padding: 6px 10px 6px 8px; border-radius: 8px; background: var(--bg-secondary);
+    border: 1px solid rgba(var(--nm-rgb, 0, 255, 255), .45); color: var(--text-primary); cursor: pointer; text-align: left; font: inherit; transition: border-color .15s, box-shadow .15s, opacity .2s, transform .15s; }
+.topo-chip > .mk-icon, .topo-chip .main > img, .topo-chip > img { flex: none; width: 20px; height: 20px; color: var(--nm-c, var(--cyan)); object-fit: contain; }
+.topo-chip .t { min-width: 0; flex: 1; }
+.topo-chip .t b { display: block; font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-chip .t small { display: block; font: .7rem var(--font-mono); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topo-chip .st { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 5px var(--green); }
+.topo-chip.off { border-color: rgba(120, 120, 120, .35); background: rgba(18, 18, 26, .6); }
+.topo-chip.off > .mk-icon { color: var(--text-muted); }
+.topo-chip.off .t b { color: var(--text-muted); font-weight: 400; }
+.topo-chip.off .st { background: var(--red); box-shadow: none; }
+.topo-chip:hover, .topo-chip:focus-visible, .topo-chip:focus-within { border-color: var(--magenta); box-shadow: var(--glow-magenta); transform: translateY(-1px); color: var(--text-primary); text-shadow: none; outline: none; }
+.topo-chip.dim { opacity: .15; }
+.topo-chip.server { border-radius: 4px; border-left-width: 3px; }
+.topo-chip.is-unknown { --nm-c: var(--nm-unk, #ffe600); border: 1.5px dashed var(--nm-unk, #ffe600); box-shadow: 0 0 12px rgba(255, 230, 0, .35); }
+.topo-chip.is-unknown .t b { color: var(--nm-unk, #ffe600); }
+.topo-chip.is-unknown::before { content: 'NEW'; position: absolute; top: -8px; left: 8px; font: 700 .6rem var(--font-mono); background: var(--nm-unk, #ffe600); color: var(--bg-primary); padding: 0 4px; border-radius: 3px; }
+.topo-chip.is-unknown.off { box-shadow: none; opacity: .75; }
+.topo-chip.is-unknown.off::before { content: '?'; }
+
+/* clusters */
+.topo-cluster { margin: 0 6px 6px 0; box-shadow: 3px 3px 0 -1px var(--bg-primary), 3px 3px 0 0 rgba(var(--nm-rgb, 0, 255, 255), .4), 6px 6px 0 -1px var(--bg-primary), 6px 6px 0 0 rgba(var(--nm-rgb, 0, 255, 255), .22); }
+.topo-cluster .n { font: 700 .72rem var(--font-mono); color: var(--bg-primary); background: var(--nm-c, var(--cyan)); border-radius: 9px; padding: 0 6px; }
+.topo-cluster .dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.topo-cluster .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); opacity: .7; }
+.topo-cluster .dots i.on { background: var(--green); opacity: 1; box-shadow: 0 0 4px var(--green); }
+.topo-cluster.cat-stale { --nm-c: #888; --nm-rgb: 136, 136, 136; }
+.topo-collapse { align-self: center; font: .7rem var(--font-mono); color: var(--nm-c, var(--cyan)); background: none; border: 1px solid rgba(var(--nm-rgb, 0, 255, 255), .5); border-radius: 10px; padding: 2px 8px; cursor: pointer; }
+.topo-collapse:hover { color: var(--magenta); border-color: var(--magenta); }
+
+/* services chips: the whole chip opens the local URL, the globe the public one */
+.svc-chip .main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; color: inherit; }
+.svc-chip .main::after { content: ''; position: absolute; inset: 0; }
+.svc-chip .main:hover { text-shadow: none; }
+.svc-chip .st { background: var(--text-muted); box-shadow: none; }
+.svc-chip.up .st { background: var(--green); box-shadow: 0 0 5px var(--green); }
+.svc-chip.down { border-color: rgba(255, 51, 102, .7); }
+.svc-chip.down .st { background: var(--red); }
+.svc-chip.down .t b { color: var(--red); }
+.svc-chip .svc-ext { position: relative; z-index: 1; right: auto; top: auto; flex: none; width: 22px; height: 22px; margin-right: 6px; }
+.svc-kind-PROXMOX { --nm-c: var(--orange); --nm-rgb: 255, 107, 53; }
+.svc-kind-HOME_ASSISTANT { --nm-c: #41bdf5; --nm-rgb: 65, 189, 245; }
+.svc-kind-OTHER { --nm-c: var(--text-secondary); --nm-rgb: 160, 160, 160; }
+.svc-lane { --nm-rgb: 0, 255, 255; }
+
+/* traces */
+.topo-link { fill: none; stroke: rgba(var(--nm-rgb, 0, 255, 255), .55); stroke-width: 1.6; }
+.topo-link.wired { stroke-width: 2.4; }
+.topo-link.wireless { stroke-dasharray: 2 5; stroke-linecap: round; }
+.topo-link.rail { stroke-width: 1.4; }
+.topo-link.wan { stroke: rgba(255, 255, 255, .7); stroke-width: 2.6; filter: drop-shadow(0 0 4px rgba(0, 255, 255, .8)); }
+.topo-link.vpn { stroke: var(--green); stroke-width: 2; stroke-dasharray: 8 5; animation: nm-march 1.2s linear infinite reverse; }
+.topo-link.svc { stroke: rgba(0, 255, 255, .45); }
+.topo-pulse { fill: #fff; filter: drop-shadow(0 0 4px var(--cyan)); }
+.topo-pulse.vpn { fill: var(--green); }
+.topo-port { fill: var(--bg-primary); stroke: var(--nm-c, var(--cyan)); stroke-width: 2; }
+.topo-port.svc { stroke: var(--cyan); }
+
+@media (max-width: 1000px) {
+    .topo, .topo-services { grid-template-columns: 1fr; gap: 16px; }
+    .topo-col { flex-direction: row; flex-wrap: wrap; gap: 12px; }
+    .topo-links { display: none; }
+    .topo-branch, .topo-sub > .topo-branch { grid-template-columns: 1fr; gap: 8px; }
+    .topo-chip { width: auto; min-width: 160px; flex: 1 1 160px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topo-link, .topo-chip { animation: none; transition: none; }
+}
