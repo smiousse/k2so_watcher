@@ -1,5 +1,6 @@
 package com.k2so.watcher.service;
 
+import com.k2so.watcher.discovery.HostnameDiscovery;
 import com.k2so.watcher.dto.DiscoveredHost;
 import com.k2so.watcher.model.*;
 import com.k2so.watcher.repository.DeviceRepository;
@@ -33,6 +34,7 @@ public class NetworkScannerService {
     private final DiscoveredHostReconciler reconciler;
     private final SnmpArpTableSource snmpArpTableSource;
     private final DeviceAlertService deviceAlertService;
+    private final HostnameDiscovery hostnameDiscovery;
 
     @Value("${k2so.network.scan-range:192.168.1.0/24}")
     private String defaultScanRange;
@@ -65,13 +67,15 @@ public class NetworkScannerService {
                                   ScanResultRepository scanResultRepository,
                                   DiscoveredHostReconciler reconciler,
                                   SnmpArpTableSource snmpArpTableSource,
-                                  DeviceAlertService deviceAlertService) {
+                                  DeviceAlertService deviceAlertService,
+                                  HostnameDiscovery hostnameDiscovery) {
         this.deviceRepository = deviceRepository;
         this.networkScanRepository = networkScanRepository;
         this.scanResultRepository = scanResultRepository;
         this.reconciler = reconciler;
         this.snmpArpTableSource = snmpArpTableSource;
         this.deviceAlertService = deviceAlertService;
+        this.hostnameDiscovery = hostnameDiscovery;
     }
 
     public boolean isScanInProgress() {
@@ -126,8 +130,10 @@ public class NetworkScannerService {
             }
 
             DiscoveredHostReconciler.Result result = reconciler.reconcile(discovered, arpTable);
+            // ask nameless devices for their name, so results and alerts can show it
+            List<DiscoveredHostReconciler.Entry> entries = hostnameDiscovery.fillMissingNames(result.entries());
             int newDevices = 0;
-            for (DiscoveredHostReconciler.Entry entry : result.entries()) {
+            for (DiscoveredHostReconciler.Entry entry : entries) {
                 ScanResult row = new ScanResult();
                 row.setNetworkScan(scan);
                 row.setDevice(entry.device());
@@ -145,7 +151,7 @@ public class NetworkScannerService {
                     }
                 }
             }
-            deviceAlertService.onScan(result.entries());
+            deviceAlertService.onScan(entries);
             if (!result.skippedWithoutMac().isEmpty()) {
                 scanLog.append("\n--- Answered without a known MAC (not recorded) ---\n")
                         .append(String.join("\n", result.skippedWithoutMac())).append("\n");
