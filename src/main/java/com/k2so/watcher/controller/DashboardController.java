@@ -2,8 +2,12 @@ package com.k2so.watcher.controller;
 
 import com.k2so.watcher.model.Device;
 import com.k2so.watcher.model.NetworkScan;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.k2so.watcher.dto.ServiceMapView;
 import com.k2so.watcher.service.DeviceService;
 import com.k2so.watcher.service.NetworkScannerService;
+import com.k2so.watcher.service.ServiceCatalogService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,14 +20,24 @@ public class DashboardController {
 
     private final DeviceService deviceService;
     private final NetworkScannerService networkScannerService;
+    private final ServiceCatalogService serviceCatalogService;
+    private final ObjectMapper objectMapper;
 
-    public DashboardController(DeviceService deviceService, NetworkScannerService networkScannerService) {
+    public DashboardController(DeviceService deviceService, NetworkScannerService networkScannerService,
+                               ServiceCatalogService serviceCatalogService, ObjectMapper objectMapper) {
         this.deviceService = deviceService;
         this.networkScannerService = networkScannerService;
+        this.serviceCatalogService = serviceCatalogService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/dashboard")
-    public String dashboard(Model model) {
+    public String dashboard(Model model) throws JsonProcessingException {
+        // Services map (default tab)
+        ServiceMapView serviceMap = serviceCatalogService.buildMap();
+        model.addAttribute("serviceMap", serviceMap);
+        model.addAttribute("serviceMapJson", objectMapper.writeValueAsString(serviceMap));
+
         // Dashboard stats
         long totalDevices = deviceService.countTotalDevices();
         long onlineDevices = deviceService.countOnlineDevices();
@@ -32,13 +46,6 @@ public class DashboardController {
         model.addAttribute("totalDevices", totalDevices);
         model.addAttribute("onlineDevices", onlineDevices);
         model.addAttribute("unknownDevices", unknownDevices);
-
-        // Recent devices
-        List<Device> recentDevices = deviceService.getAllDevices();
-        if (recentDevices.size() > 10) {
-            recentDevices = recentDevices.subList(0, 10);
-        }
-        model.addAttribute("recentDevices", recentDevices);
 
         // Online devices for display
         List<Device> onlineDeviceList = deviceService.getOnlineDevices();

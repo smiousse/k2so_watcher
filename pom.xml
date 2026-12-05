@@ -21,6 +21,8 @@
 
     <properties>
         <java.version>17</java.version>
+        <!-- Lets Mockito (Byte Buddy) mock classes when tests run on JDKs newer than it knows -->
+        <argLine>-Dnet.bytebuddy.experimental=true</argLine>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 

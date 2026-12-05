@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/main :: head('Dashboard services')}"></head>
+<body>
+    <nav th:replace="~{layout/main :: navbar}"></nav>
+
+    <main class="container page-content svc-admin">
+        <div class="page-header">
+            <h1>Dashboard services</h1>
+            <a th:href="@{/dashboard}" class="btn btn-secondary">View the map</a>
+        </div>
+
+        <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+        <div class="filter-tabs mb-3">
+            <a th:href="@{/admin/settings}" class="filter-tab">Settings</a>
+            <a th:href="@{/admin/services}" class="filter-tab active">Dashboard services</a>
+        </div>
+
+        <!-- Icon options reused by every icon picker -->
+        <template id="icon-options">
+            <option th:each="icon : ${icons}" th:value="${icon.key}" th:attr="data-url=${icon.url}"
+                    th:text="${icon.label}">icon</option>
+        </template>
+
+        <div th:if="${#lists.isEmpty(hosts)}" class="card">
+            <p class="text-muted">No hosts yet. Add the first machine below, then add its services.</p>
+        </div>
+
+        <section th:each="host, hs : ${hosts}" class="card svc-host">
+            <form th:action="@{/admin/services/hosts/{id}/update(id=${host.id})}" method="post" class="svc-host-form">
+                <img class="svc-preview svc-preview-lg" th:src="@{'/icons/' + ${host.iconKey}}" alt="">
+                <div class="form-group">
+                    <label class="form-label" th:for="'h-name-' + ${host.id}">Host name</label>
+                    <input class="form-control" th:id="'h-name-' + ${host.id}" name="name" th:value="${host.name}" required maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" th:for="'h-ip-' + ${host.id}">IP address</label>
+                    <input class="form-control mono" th:id="'h-ip-' + ${host.id}" name="ipAddress" th:value="${host.ipAddress}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" th:for="'h-kind-' + ${host.id}">Kind</label>
+                    <select class="form-control" th:id="'h-kind-' + ${host.id}" name="kind">
+                        <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="${k.displayName}"
+                                th:selected="${k == host.kind}">kind</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" th:for="'h-icon-' + ${host.id}">Icon</label>
+                    <select class="form-control icon-picker" th:id="'h-icon-' + ${host.id}" name="iconKey" th:attr="data-selected=${host.iconKey}"></select>
+                </div>
+                <div class="svc-actions">
+                    <button type="submit" class="btn btn-primary btn-sm">Save host</button>
+                </div>
+            </form>
+            <div class="svc-host-tools">
+                <form th:action="@{/admin/services/hosts/{id}/move(id=${host.id})}" method="post">
+                    <input type="hidden" name="direction" value="-1">
+                    <button class="btn btn-secondary btn-sm" th:disabled="${hs.first}" aria-label="Move host up">Up</button>
+                </form>
+                <form th:action="@{/admin/services/hosts/{id}/move(id=${host.id})}" method="post">
+                    <input type="hidden" name="direction" value="1">
+                    <button class="btn btn-secondary btn-sm" th:disabled="${hs.last}" aria-label="Move host down">Down</button>
+                </form>
+                <form th:action="@{/admin/services/hosts/{id}/delete(id=${host.id})}" method="post">
+                    <button class="btn btn-danger btn-sm"
+                            th:attr="data-confirm='Delete ' + ${host.name} + ' and its ' + ${#lists.size(host.services)} + ' services?'">Delete host</button>
+                </form>
+            </div>
+
+            <div class="table-container">
+                <table class="table svc-table">
+                    <thead>
+                        <tr>
+                            <th>Icon</th><th>Name</th><th>Local URL</th><th>Public URL (optional)</th>
+                            <th>Shown</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="svc, ss : ${host.services}" th:with="fid='svc-' + ${svc.id}">
+                            <td class="svc-icon-cell">
+                                <img class="svc-preview" th:src="@{'/icons/' + ${svc.iconKey}}" alt="">
+                                <select class="form-control icon-picker" name="iconKey" th:attr="form=${fid},data-selected=${svc.iconKey}" aria-label="Icon"></select>
+                            </td>
+                            <td><input class="form-control" name="name" th:value="${svc.name}" th:attr="form=${fid}" required maxlength="100" aria-label="Name"></td>
+                            <td><input class="form-control mono" name="url" th:value="${svc.url}" th:attr="form=${fid}" required aria-label="Local URL"></td>
+                            <td><input class="form-control mono" name="publicUrl" th:value="${svc.publicUrl}" th:attr="form=${fid}" placeholder="https://app.example.net" aria-label="Public URL"></td>
+                            <td>
+                                <!-- checkbox first: when ticked its "true" is the first value bound -->
+                                <input type="checkbox" class="form-check-input" name="enabled" value="true" th:checked="${svc.enabled}" th:attr="form=${fid}" aria-label="Shown on the map">
+                                <input type="hidden" name="enabled" value="false" th:attr="form=${fid}">
+                            </td>
+                            <td class="svc-row-actions">
+                                <form th:id="${fid}" th:action="@{/admin/services/{id}/update(id=${svc.id})}" method="post">
+                                    <button class="btn btn-primary btn-sm">Save</button>
+                                </form>
+                                <form th:action="@{/admin/services/{id}/move(id=${svc.id})}" method="post">
+                                    <input type="hidden" name="direction" value="-1">
+                                    <button class="btn btn-secondary btn-sm" th:disabled="${ss.first}" aria-label="Move service up">Up</button>
+                                </form>
+                                <form th:action="@{/admin/services/{id}/move(id=${svc.id})}" method="post">
+                                    <input type="hidden" name="direction" value="1">
+                                    <button class="btn btn-secondary btn-sm" th:disabled="${ss.last}" aria-label="Move service down">Down</button>
+                                </form>
+                                <form th:action="@{/admin/services/{id}/delete(id=${svc.id})}" method="post">
+                                    <button class="btn btn-danger btn-sm" th:attr="data-confirm='Delete ' + ${svc.name} + '?'">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="svc-new" th:with="fid='new-svc-' + ${host.id}">
+                            <td class="svc-icon-cell">
+                                <img class="svc-preview" alt="">
+                                <select class="form-control icon-picker" name="iconKey" th:attr="form=${fid}" data-selected="builtin/generic.svg" aria-label="Icon"></select>
+                            </td>
+                            <td><input class="form-control" name="name" th:attr="form=${fid}" placeholder="New service" required maxlength="100" aria-label="Name"></td>
+                            <td><input class="form-control mono" name="url" th:attr="form=${fid}" th:placeholder="'http://' + ${host.ipAddress} + ':8080'" required aria-label="Local URL"></td>
+                            <td><input class="form-control mono" name="publicUrl" th:attr="form=${fid}" placeholder="https://app.example.net" aria-label="Public URL"></td>
+                            <td></td>
+                            <td class="svc-row-actions">
+                                <form th:id="${fid}" th:action="@{/admin/services/hosts/{id}/services(id=${host.id})}" method="post">
+                                    <button class="btn btn-success btn-sm">Add service</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="svc-admin-grid">
+            <section class="card">
+                <div class="card-header"><h3 class="card-title">Add a host</h3></div>
+                <form th:action="@{/admin/services/hosts}" method="post">
+                    <div class="form-group">
+                        <label class="form-label" for="new-host-name">Host name</label>
+                        <input class="form-control" id="new-host-name" name="name" placeholder="Docker host" required maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new-host-ip">IP address</label>
+                        <input class="form-control mono" id="new-host-ip" name="ipAddress" placeholder="10.40.30.10" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="new-host-kind">Kind</label>
+                        <select class="form-control" id="new-host-kind" name="kind">
+                            <option th:each="k : ${kinds}" th:value="${k.name()}" th:text="${k.displayName}">kind</option>
+                        </select>
+                    </div>
+                    <div class="form-group svc-icon-cell">
+                        <label class="form-label" for="new-host-icon">Icon</label>
+                        <img class="svc-preview" alt="">
+                        <select class="form-control icon-picker" id="new-host-icon" name="iconKey" data-selected="builtin/docker.svg"></select>
+                    </div>
+                    <button type="submit" class="btn btn-success">Add host</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h3 class="card-title">Upload an icon</h3></div>
+                <p class="text-muted">PNG, SVG, ICO or WEBP, up to 256 KB. Once uploaded, it appears in every icon list.</p>
+                <form th:action="@{/admin/services/icons}" method="post" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label class="form-label" for="icon-file">Icon file</label>
+                        <input class="form-control" type="file" id="icon-file" name="icon" accept=".png,.svg,.ico,.webp" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload icon</button>
+                </form>
+                <div class="svc-icon-gallery">
+                    <figure th:each="icon : ${icons}" th:title="${icon.key}">
+                        <img th:src="@{${icon.url}}" alt="" loading="lazy">
+                        <figcaption th:text="${icon.label}">label</figcaption>
+                    </figure>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer th:replace="~{layout/main :: footer}"></footer>
+    <link rel="stylesheet" th:href="@{/css/admin-services.css}">
+    <script th:src="@{/js/app.js}"></script>
+    <script>
+        (function () {
+            const options = document.getElementById('icon-options');
+            document.querySelectorAll('.icon-picker').forEach(select => {
+                select.appendChild(options.content.cloneNode(true));
+                const wanted = select.dataset.selected;
+                if (wanted && [...select.options].some(o => o.value === wanted)) select.value = wanted;
+                const scope = select.closest('.svc-icon-cell, .svc-host-form');
+                const preview = scope && scope.querySelector('.svc-preview');
+                const sync = () => {
+                    const opt = select.selectedOptions[0];
+                    if (preview && opt) preview.src = opt.dataset.url;
+                };
+                select.addEventListener('change', sync);
+                sync();
+            });
+        })();
+    </script>
+</body>
+</html>

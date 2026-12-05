@@ -1,0 +1,25 @@
+/* Admin page: dashboard services catalog */
+.svc-admin .mono { font-family: var(--font-mono); font-size: .88rem; }
+.svc-preview { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.svc-preview-lg { width: 48px; height: 48px; align-self: center; }
+.svc-host-form { display: grid; grid-template-columns: 48px repeat(4, minmax(140px, 1fr)) auto; gap: 12px 16px; align-items: end; }
+.svc-host-form .form-group { margin: 0; }
+.svc-host-tools { display: flex; gap: 8px; justify-content: flex-end; margin: 12px 0 8px; }
+.svc-host-tools form, .svc-row-actions form { display: inline; }
+.svc-table td { vertical-align: middle; }
+.svc-table .form-control { min-width: 0; }
+.svc-icon-cell { display: flex; align-items: center; gap: 8px; min-width: 190px; }
+.svc-icon-cell .form-label { flex-basis: 100%; }
+.form-group.svc-icon-cell { flex-wrap: wrap; }
+.form-group.svc-icon-cell .form-control { flex: 1; }
+.svc-row-actions { white-space: nowrap; }
+.svc-row-actions .btn { margin-left: 4px; }
+.svc-new td { border-top: 1px dashed var(--border-color); }
+.svc-admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+.svc-icon-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; margin-top: 16px; }
+.svc-icon-gallery figure { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; }
+.svc-icon-gallery img { width: 32px; height: 32px; object-fit: contain; }
+.svc-icon-gallery figcaption { font-size: .72rem; color: var(--text-secondary); text-align: center; word-break: break-word; }
+@media (max-width: 1000px) {
+    .svc-host-form { grid-template-columns: 48px 1fr 1fr; }
+}
