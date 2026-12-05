@@ -7,15 +7,23 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Lightweight CSRF protection for an application without authentication.
@@ -27,6 +35,11 @@ import java.util.Set;
  * <p>
  * Requests with neither header (curl, scripts) are allowed: they cannot be
  * forged by a third-party web page.
+ * <p>
+ * To defeat DNS rebinding (an attacker domain resolved to this server's LAN IP),
+ * every request must also target a known host: an IP literal, {@code localhost},
+ * this machine's hostname, or a name listed in {@code k2so.allowed-hosts}
+ * (env {@code ALLOWED_HOSTS}, comma separated).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -34,10 +47,30 @@ public class SameOriginFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(SameOriginFilter.class);
     private static final Set<String> UNSAFE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
+    private static final Pattern IPV4 = Pattern.compile("^\\d{1,3}(\\.\\d{1,3}){3}$");
+
+    private final Set<String> allowedHosts;
+
+    public SameOriginFilter(@Value("${k2so.allowed-hosts:}") String configuredHosts) {
+        Set<String> hosts = Arrays.stream(configuredHosts.split(","))
+                .map(h -> h.trim().toLowerCase(Locale.ROOT))
+                .filter(h -> !h.isEmpty())
+                .collect(Collectors.toCollection(HashSet::new));
+        hosts.add("localhost");
+        localHostName().ifPresent(hosts::add);
+        this.allowedHosts = Set.copyOf(hosts);
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
+        if (!isAllowedHost(request.getHeader(HttpHeaders.HOST))) {
+            log.warn("Blocked request to unknown host '{}' {} {}", request.getHeader(HttpHeaders.HOST),
+                    request.getMethod(), request.getRequestURI());
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Unknown host");
+            return;
+        }
+
         if (!UNSAFE_METHODS.contains(request.getMethod().toUpperCase(Locale.ROOT))) {
             chain.doFilter(request, response);
             return;
@@ -55,6 +88,32 @@ public class SameOriginFilter extends OncePerRequestFilter {
 
         log.warn("Blocked cross-origin {} {} from {}", request.getMethod(), request.getRequestURI(), source);
         response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cross-origin request blocked");
+    }
+
+    private boolean isAllowedHost(String hostHeader) {
+        if (hostHeader == null || hostHeader.isBlank()) {
+            return false;
+        }
+        try {
+            String host = URI.create("http://" + hostHeader.trim()).getHost();
+            if (host == null) {
+                return false;
+            }
+            host = host.toLowerCase(Locale.ROOT);
+            return host.startsWith("[") || IPV4.matcher(host).matches() || allowedHosts.contains(host);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static Optional<String> localHostName() {
+        try {
+            String name = InetAddress.getLocalHost().getHostName().toLowerCase(Locale.ROOT);
+            return IPV4.matcher(name).matches() ? Optional.empty() : Optional.of(name);
+        } catch (UnknownHostException e) {
+            log.debug("Could not resolve local hostname", e);
+            return Optional.empty();
+        }
     }
 
     private boolean isSameOrigin(String source, HttpServletRequest request) {

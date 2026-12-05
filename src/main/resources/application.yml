@@ -52,6 +52,9 @@ logging:
 
 # K2SO Watcher Configuration
 k2so:
+  # Extra hostnames allowed in the Host header (comma separated). IP addresses,
+  # localhost and this machine's hostname are always allowed. Blocks DNS rebinding.
+  allowed-hosts: ${ALLOWED_HOSTS:}
   network:
     # Network range to scan (CIDR notation)
     scan-range: ${NETWORK_SCAN_RANGE:10.40.30.0/24}

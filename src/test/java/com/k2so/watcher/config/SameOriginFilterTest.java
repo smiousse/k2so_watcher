@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SameOriginFilterTest {
 
-    private final SameOriginFilter filter = new SameOriginFilter();
+    private final SameOriginFilter filter = new SameOriginFilter("k2so.lan, Watcher.Home");
 
     private MockHttpServletRequest request(String method) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, "/admin/backup/restore");
@@ -99,6 +99,48 @@ class SameOriginFilterTest {
     void blocksDeleteWithForeignOrigin() throws Exception {
         MockHttpServletRequest request = request("DELETE");
         request.addHeader("Origin", "https://evil.example");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertNull(run(request, response).getRequest());
+        assertEquals(403, response.getStatus());
+    }
+
+    @Test
+    void blocksGetWithUnknownHostName() throws Exception {
+        // DNS rebinding: attacker domain resolved to the LAN IP
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/settings");
+        request.addHeader("Host", "attacker.example:8080");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertNull(run(request, response).getRequest());
+        assertEquals(403, response.getStatus());
+    }
+
+    @Test
+    void blocksRebindingPostEvenWhenOriginMatchesHost() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/admin/backup/restore");
+        request.addHeader("Host", "attacker.example:8080");
+        request.addHeader("Origin", "http://attacker.example:8080");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertNull(run(request, response).getRequest());
+        assertEquals(403, response.getStatus());
+    }
+
+    @Test
+    void allowsIpLiteralLocalhostAndConfiguredHosts() throws Exception {
+        for (String host : new String[]{"10.0.0.5", "10.0.0.5:8080", "[::1]:8080", "localhost:8080",
+                "k2so.lan:8080", "watcher.home"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/dashboard");
+            request.addHeader("Host", host);
+            assertNotNull(run(request, new MockHttpServletResponse()).getRequest(), host);
+        }
+    }
+
+    @Test
+    void blocksMissingHostHeader() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/dashboard");
+        request.setServerName("");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertNull(run(request, response).getRequest());

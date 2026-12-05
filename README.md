@@ -100,6 +100,7 @@ Configure via `docker-compose.yml` or system environment:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SERVER_PORT` | 8080 | HTTP server port |
+| `ALLOWED_HOSTS` | (empty) | Extra hostnames you use to open the app (comma separated, e.g. `k2so.lan`). IPs, `localhost` and the machine hostname always work. |
 | `NETWORK_SCAN_RANGE` | 192.168.1.0/24 | Network range to scan |
 | `SCANNER_TOOL` | arp-scan | Scan tool: `arp-scan`, `nmap`, or `ping` |
 | `SCAN_TIMEOUT` | 120 | Scan timeout in seconds |
@@ -219,3 +220,4 @@ lsof -i :8080
 
 - The application has **no authentication**. Anyone who can reach the port has full access (scans, device edits, settings, backup restore, Samba credentials).
 - Run it only on a trusted local network. Do not expose it to the internet or port-forward it.
+- Cross-site form submissions are rejected (Origin/Referer check), and requests to unknown hostnames are rejected (DNS-rebinding protection). If you open the app via a DNS name other than the machine hostname, add it to `ALLOWED_HOSTS`, otherwise you get a 403.
