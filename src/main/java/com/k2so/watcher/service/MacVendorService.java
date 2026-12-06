@@ -44,6 +44,18 @@ public class MacVendorService {
         this.manufFile = Path.of(manufFile);
     }
 
+    /**
+     * True for a locally administered MAC (second-lowest bit of the first octet): the
+     * private, often rotating, addresses phones and laptops use on Wi-Fi.
+     */
+    public static boolean isRandomized(String macAddress) {
+        String hex = macAddress == null ? "" : macAddress.replaceAll("[:\\-.]", "");
+        if (hex.length() < 2 || !hex.substring(0, 2).matches("[0-9A-Fa-f]{2}")) {
+            return false;
+        }
+        return (Integer.parseInt(hex.substring(0, 2), 16) & 0x02) != 0;
+    }
+
     public String lookupVendor(String macAddress) {
         String hex = macAddress == null ? "" : macAddress.replaceAll("[:\\-.]", "").toUpperCase(Locale.ROOT);
         if (!MAC.matcher(hex).matches()) {

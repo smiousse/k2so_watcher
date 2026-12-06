@@ -77,6 +77,10 @@ public class Device {
     @Column(name = "is_pinned")
     private boolean pinned = false;
 
+    /** When an unknown-device alert or summary reported this device (private MACs: once). */
+    @Column(name = "alerted_at")
+    private LocalDateTime alertedAt;
+
     /** Map role; null means derived from the device type. */
     @Enumerated(EnumType.STRING)
     @Column(name = "network_role", columnDefinition = "VARCHAR(20)")
@@ -114,6 +118,14 @@ public class Device {
 
     public void setRole(DeviceRole role) {
         this.role = role;
+    }
+
+    public LocalDateTime getAlertedAt() {
+        return alertedAt;
+    }
+
+    public void setAlertedAt(LocalDateTime alertedAt) {
+        this.alertedAt = alertedAt;
     }
 
     public Long getParentId() {

@@ -188,4 +188,94 @@ class InventoryImportServiceTest {
         Device b = byMac("BC:24:11:00:00:05");
         assertFalse(a.getId().equals(b.getParentId()) && b.getId().equals(a.getParentId()));
     }
+
+    private InventoryImportService withFile() throws Exception {
+        Path file = dir.resolve("network_inventory.json");
+        Files.writeString(file, INVENTORY);
+        return new InventoryImportService(devices, settings, file.toString());
+    }
+
+    @Test
+    void deviceListedInTheInventoryIsRecognisedWhenItFirstAppears() throws Exception {
+        InventoryImportService inventory = withFile();
+        inventory.importJson(INVENTORY);
+        Device newcomer = new Device();
+        newcomer.setMacAddress("AA:BB:CC:00:00:99");
+
+        assertTrue(inventory.applyListed(newcomer));
+
+        assertEquals("Not in K2SO", newcomer.getCustomName());
+        assertTrue(newcomer.isKnown());
+        assertEquals(DeviceType.SMARTPHONE, newcomer.getDeviceType());
+    }
+
+    @Test
+    void parentIsLinkedWhenThatDeviceIsAlreadyKnown() throws Exception {
+        String inv = INVENTORY.replace("\"name\": \"Not in K2SO\", \"type\": \"PHONE\"}",
+                "\"name\": \"Not in K2SO\", \"type\": \"PHONE\", \"parent\": \"eero-kitchen\", \"link\": \"wireless\"}");
+        Path file = dir.resolve("inv2.json");
+        Files.writeString(file, inv);
+        InventoryImportService inventory = new InventoryImportService(devices, settings, file.toString());
+        Device newcomer = new Device();
+        newcomer.setMacAddress("AA:BB:CC:00:00:99");
+
+        inventory.applyListed(newcomer);
+
+        assertEquals(byMac("68:4A:76:00:00:02").getId(), newcomer.getParentId());
+        assertEquals(LinkType.WIRELESS, newcomer.getLinkType());
+    }
+
+    @Test
+    void unlistedOrNoFileMeansNothingChanges() throws Exception {
+        Device stranger = new Device();
+        stranger.setMacAddress("7A:CC:31:4E:9C:04");
+
+        assertFalse(withFile().applyListed(stranger));
+        assertFalse(new InventoryImportService(devices, settings, dir.resolve("absent.json").toString()).applyListed(stranger));
+        assertFalse(stranger.isKnown());
+        assertNull(stranger.getCustomName());
+    }
+
+    @Test
+    void unknownUnnamedDevicesInTheInventoryAreClaimedAtStartup() throws Exception {
+        Device listed = new Device();
+        listed.setMacAddress("AA:BB:CC:00:00:99");
+        em.persistAndFlush(listed);
+        Device named = byMac("3C:FA:06:00:00:07");         // "old name", not known: user named it
+        Device other = new Device();
+        other.setMacAddress("7A:CC:31:4E:9C:04");
+        em.persistAndFlush(other);
+
+        int claimed = withFile().applyToUnclaimed();
+
+        assertEquals(1, claimed);
+        assertTrue(byMac("AA:BB:CC:00:00:99").isKnown());
+        assertEquals("old name", byMac(named.getMacAddress()).getCustomName());
+        assertFalse(byMac("7A:CC:31:4E:9C:04").isKnown());
+    }
+
+    @Test
+    void startupClaimRespectsHandSetTopologyAndClaimsEachMacOnce() throws Exception {
+        Device placed = new Device();
+        placed.setMacAddress("AA:BB:CC:00:00:99");
+        placed.setParentId(byMac("68:4A:76:00:00:02").getId()); // placed by hand on the device page
+        em.persistAndFlush(placed);
+        InventoryImportService inventory = withFile();
+
+        assertEquals(0, inventory.applyToUnclaimed());
+
+        Device fresh = byMac("AA:BB:CC:00:00:99");
+        fresh.setParentId(null);
+        devices.saveAndFlush(fresh);
+        assertEquals(1, inventory.applyToUnclaimed());
+        Device unmarked = byMac("AA:BB:CC:00:00:99");
+        unmarked.setKnown(false);
+        unmarked.setCustomName(null);
+        unmarked.setParentId(null);
+        unmarked.setLinkType(null);
+        unmarked.setRole(null);
+        devices.saveAndFlush(unmarked);
+
+        assertEquals(0, inventory.applyToUnclaimed(), "un-marked by the user: not claimed again");
+    }
 }

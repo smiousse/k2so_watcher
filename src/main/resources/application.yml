@@ -98,6 +98,10 @@ k2so:
       token: ${HA_TOKEN:}
       notify-service: ${HA_NOTIFY_SERVICE:notify}
       timeout-ms: ${HA_TIMEOUT_MS:5000}
+    # Unknown devices with a private (randomized) MAC: summary (one notification a day),
+    # immediate, or off. Real-hardware MACs are always announced at once.
+    private-mac: ${ALERT_PRIVATE_MAC:summary}
+    summary-cron: ${ALERT_SUMMARY_CRON:0 0 20 * * *}
 
   scheduler:
     # Enable scheduled scans

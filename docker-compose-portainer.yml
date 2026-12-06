@@ -18,6 +18,9 @@ services:
       - HA_TOKEN=${HA_TOKEN:-}
       - HA_NOTIFY_SERVICE=${HA_NOTIFY_SERVICE:-notify}
       - K2SO_BASE_URL=${K2SO_BASE_URL:-http://10.40.30.250:8080}
+      # Private-MAC devices: summary (once a day at ALERT_SUMMARY_CRON), immediate or off
+      - ALERT_PRIVATE_MAC=${ALERT_PRIVATE_MAC:-summary}
+      - ALERT_SUMMARY_CRON=${ALERT_SUMMARY_CRON:-0 0 20 * * *}
       - SCHEDULER_ENABLED=true
       - SCHEDULER_CRON=0 0 2 * * *
       # Quick scan every 15 minutes for live status and alerts; "-" turns it off

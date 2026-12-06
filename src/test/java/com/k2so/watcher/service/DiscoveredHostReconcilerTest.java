@@ -207,4 +207,28 @@ class DiscoveredHostReconcilerTest {
         assertEquals("Acme Old Name", devices.findByMacAddress("AA:BB:CC:00:00:61").orElseThrow().getVendor());
         assertEquals("Unknown", devices.findByMacAddress("AA:BB:CC:00:00:62").orElseThrow().getVendor());
     }
+
+    @Test
+    void newDeviceListedInTheInventoryArrivesKnown() {
+        MacVendorService vendors = mock(MacVendorService.class);
+        when(vendors.lookupVendor(anyString())).thenReturn("Private (randomized MAC)");
+        DeviceIdentificationService identify = mock(DeviceIdentificationService.class);
+        when(identify.identifyDeviceType(any())).thenReturn(DeviceType.UNKNOWN);
+        InventoryImportService inventory = mock(InventoryImportService.class);
+        when(inventory.applyListed(any())).thenAnswer(inv -> {
+            Device d = inv.getArgument(0);
+            d.setCustomName("iPad");
+            d.setKnown(true);
+            return true;
+        });
+        DiscoveredHostReconciler r = new DiscoveredHostReconciler(devices, scanResults, vendors, identify, inventory);
+
+        DiscoveredHostReconciler.Result result = r.reconcile(
+                List.of(new DiscoveredHost("10.40.30.52", "62:1F:4A:D8:B8:C8", null, null)), Map.of());
+
+        assertTrue(result.entries().get(0).isNew());
+        Device saved = devices.findByMacAddress("62:1F:4A:D8:B8:C8").orElseThrow();
+        assertTrue(saved.isKnown());
+        assertEquals("iPad", saved.getCustomName());
+    }
 }

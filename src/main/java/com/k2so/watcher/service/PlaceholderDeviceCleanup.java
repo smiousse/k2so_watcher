@@ -78,7 +78,7 @@ public class PlaceholderDeviceCleanup implements ApplicationRunner {
     static boolean hasUserData(Device d) {
         return (d.getCustomName() != null && !d.getCustomName().isBlank())
                 || d.isTrusted() || d.isKnown() || d.isPinned()
-                || d.getParentId() != null || d.getStoredRole() != null
+                || d.getParentId() != null || d.getStoredRole() != null || d.getLinkType() != null
                 || (d.getNotes() != null && !d.getNotes().isBlank())
                 || (d.getServiceUrl() != null && !d.getServiceUrl().isBlank())
                 || !d.getServiceUrls().isEmpty();

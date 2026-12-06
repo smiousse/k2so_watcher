@@ -8,6 +8,7 @@ import com.k2so.watcher.repository.ScanResultRepository;
 import com.k2so.watcher.util.NetworkUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,14 +35,24 @@ public class DiscoveredHostReconciler {
     private final ScanResultRepository scanResultRepository;
     private final MacVendorService macVendorService;
     private final DeviceIdentificationService identificationService;
+    private final InventoryImportService inventory;
 
     public DiscoveredHostReconciler(DeviceRepository deviceRepository, ScanResultRepository scanResultRepository,
                                     MacVendorService macVendorService,
                                     DeviceIdentificationService identificationService) {
+        this(deviceRepository, scanResultRepository, macVendorService, identificationService, null);
+    }
+
+    @Autowired
+    public DiscoveredHostReconciler(DeviceRepository deviceRepository, ScanResultRepository scanResultRepository,
+                                    MacVendorService macVendorService,
+                                    DeviceIdentificationService identificationService,
+                                    InventoryImportService inventory) {
         this.deviceRepository = deviceRepository;
         this.scanResultRepository = scanResultRepository;
         this.macVendorService = macVendorService;
         this.identificationService = identificationService;
+        this.inventory = inventory;
     }
 
     /**
@@ -106,6 +117,9 @@ public class DiscoveredHostReconciler {
             Device d = new Device();
             d.setMacAddress(mac);
             d.setKnown(false);
+            if (inventory != null) {
+                inventory.applyListed(d); // pre-identified (e.g. a phone's fixed private MAC): arrives known
+            }
             return d;
         });
         boolean isNew = existing.isEmpty();
