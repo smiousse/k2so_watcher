@@ -49,6 +49,9 @@ public class StalePrivateMacCleanup {
                 .filter(d -> devices.findByParentId(d.getId()).isEmpty()) // others hang off it: keep
                 .toList();
         for (Device d : stale) {
+            // keep a trace of what was removed: the record itself is gone after this
+            log.info("Removing unknown private-MAC device {} (last IP {}, first seen {}, last seen {})",
+                    d.getMacAddress(), d.getIpAddress(), d.getFirstSeen(), d.getLastSeen());
             scanResults.deleteByDeviceId(d.getId());
             devices.delete(d);
         }
